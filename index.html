@@ -1465,6 +1465,28 @@ setInterval(()=>{
   );
 
   console.log("Supabase connected!");
+  
+<button onclick="testDatabase()">Test Database</button>
+
+<script>
+async function testDatabase() {
+  const { data, error } = await supabaseClient
+    .from('test_items')
+    .insert([
+      {
+        name: 'Hello from my MIS',
+        description: 'Database connection test'
+      }
+    ]);
+
+  if (error) {
+    alert('Error: ' + error.message);
+  } else {
+    alert('SUCCESS! Your database saved the information!');
+  }
+}
+</script>
+
 </script>
 
 </body>
