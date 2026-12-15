@@ -1453,41 +1453,28 @@ setInterval(()=>{
 
 </script>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</script>
 
-<script>
-  const SUPABASE_URL = "https://uxmutidvfvrubzbmidnf.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_bGN5V_urlFVNysGjhUFllA_3q6ZzZ2N";
-
-  const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
-
-  console.log("Supabase connected!");
-  
 <button onclick="testDatabase()">Test Database</button>
 
 <script>
 async function testDatabase() {
   const { data, error } = await supabaseClient
     .from('test_items')
-    .insert([
-      {
-        name: 'Hello from my MIS',
-        description: 'Database connection test'
-      }
-    ]);
+    .insert([{
+      name: 'Hello from my MIS',
+      description: 'Database connection test'
+    }]);
 
   if (error) {
     alert('Error: ' + error.message);
   } else {
-    alert('SUCCESS! Your database saved the information!');
+    alert('SUCCESS! Database is working!');
   }
 }
 </script>
 
-</script>
-
+</body>
+</html>
 </body>
 </html>
