@@ -1453,5 +1453,19 @@ setInterval(()=>{
 
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+  const SUPABASE_URL = "https://uxmutidvfvrubzbmidnf.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_bGN5V_urlFVNysGjhUFllA_3q6ZzZ2N";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  console.log("Supabase connected!");
+</script>
+
 </body>
 </html>
