@@ -206,9 +206,11 @@ with check (
   or exists (
     select 1 from public.mis_teacher_classes tc
     join public.mis_students s on s.class_id = tc.class_id and s.school_id = tc.school_id
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where s.id = mis_behaviour_entries.student_id
       and tc.school_id = mis_behaviour_entries.school_id
       and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   )
 );
 
