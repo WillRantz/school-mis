@@ -134,7 +134,9 @@ with check (
   or exists (
     select 1 from public.mis_students s
     join public.mis_teacher_classes tc on tc.class_id = s.class_id and tc.school_id = s.school_id
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where s.id = mis_attendance.student_id and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   )
 );
 
@@ -161,7 +163,9 @@ with check (
   public.mis_is_school_admin(school_id)
   or exists (
     select 1 from public.mis_teacher_classes tc
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where tc.class_id = mis_lessons.class_id and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   )
 );
 
@@ -187,7 +191,9 @@ with check (
   public.mis_is_school_admin(school_id)
   or (class_id is not null and exists (
     select 1 from public.mis_teacher_classes tc
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where tc.class_id = mis_assignments.class_id and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   ))
 );
 
