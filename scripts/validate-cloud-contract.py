@@ -85,3 +85,25 @@ for role in ("admin", "teacher", "student", "parent"):
     if not re.search(rf"{role}:\s*['\"]{role.title()}['\"]", adapter, re.I):
         raise SystemExit(f"Role contract failed: {role} role is not mapped in the shared adapter.")
 print("Supabase login, session restoration, sign-out and role contract OK")
+
+# Relationship and least-privilege contracts for role-scoped student data.
+for table in ("mis_teacher_classes", "mis_student_users", "mis_parent_students"):
+    if not re.search(rf"alter table public\.{table} enable row level security", foundation, re.I):
+        raise SystemExit(f"Relationship security contract failed: RLS is not enabled on {table}.")
+    if not re.search(rf"create policy [^;]+ on public\.{table}\b", foundation, re.I):
+        raise SystemExit(f"Relationship security contract failed: no policy exists on {table}.")
+view_student = re.search(
+    r"create or replace function public\.mis_can_view_student\(.*?\n\$\$;",
+    foundation, re.I | re.S
+)
+if not view_student:
+    raise SystemExit("Relationship security contract failed: mis_can_view_student is missing.")
+for role in ("student", "parent", "teacher"):
+    if not re.search(rf"lower\(sm\.role\)\s*=\s*'{role}'", view_student.group(0), re.I):
+        raise SystemExit(f"Relationship security contract failed: student visibility lacks the {role} role check.")
+create_account = (root / "supabase/functions/admin-create-account/index.ts").read_text(encoding="utf-8")
+if not re.search(r'\["teacher",\s*"student",\s*"parent"\]', create_account, re.I):
+    raise SystemExit("Account provisioning contract failed: only teacher, student and parent roles should be provisionable.")
+if re.search(r'role\s*===?\s*["\']admin["\']', create_account, re.I):
+    raise SystemExit("Account provisioning contract failed: admin self-provisioning must remain disabled.")
+print("Student relationship RLS and restricted account-provisioning contracts OK")
