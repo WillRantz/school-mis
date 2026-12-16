@@ -116,6 +116,9 @@
 
     const classById = new Map(classes.map((item) => [item.id, item]));
     const studentById = new Map(students.map((item) => [item.id, item]));
+    const { data: authData } = await client.auth.getUser();
+    const currentUserId = authData.user?.id || "";
+    const currentUserName = String(authData.user?.user_metadata?.full_name || authData.user?.user_metadata?.name || "You");
     return {
       classes: classes.map((c) => ({ id: c.id, name: c.name, year: c.year_group || "" })),
       students: students.map((s) => ({
@@ -182,7 +185,7 @@
         color: notice.color || "",
         expires: notice.expires_on || "",
         createdByUserId: notice.created_by || "",
-        createdBy: notice.created_by === (client.auth.getUser().data?.user?.id || "") ? "You" : "School staff",
+        createdBy: notice.created_by === currentUserId ? currentUserName : "School staff",
         createdAt: notice.created_at ? new Date(notice.created_at).toLocaleString() : ""
       })),
       settings: Object.fromEntries(settings.map((item) => [item.setting_key, item.setting_value])),
