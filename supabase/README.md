@@ -38,7 +38,7 @@ This is a foundation, not a complete sync release. The development branch connec
 ## Username login Edge Function
 
 The repository also includes the source for the `username-login` Edge Function at
-`functions/username-login/index.ts`. It looks up a username in the private
+`supabase/functions/username-login/index.ts`. It looks up a username in the private
 `login_usernames` table, obtains the associated Auth email using a server-side
 secret, and signs in through Supabase Auth. It never reads or stores a plaintext
 password in the website database.
@@ -80,7 +80,7 @@ The working branch now reads from these tables after login and writes several co
 
 ## Admin account provisioning
 
-The repository includes `functions/admin-create-account/index.ts`. It is designed
+The repository includes `supabase/functions/admin-create-account/index.ts`. It is designed
 for an authenticated school admin and supports teacher, student and parent users.
 It checks the caller's `school_members` role server-side, creates a Supabase Auth
 user, stores the username mapping, and creates the required student/parent/class
@@ -154,7 +154,7 @@ The synthetic Auth email address used for username-only accounts is not a recove
 
 ## Admin password reset function
 
-The repository includes `functions/admin-reset-account/index.ts` for administrator-assisted password resets. It validates the caller's bearer token and confirms that the caller is an administrator of the requested school. It refuses to reset administrator accounts through this endpoint.
+The repository includes `supabase/functions/admin-reset-account/index.ts` for administrator-assisted password resets. It validates the caller's bearer token and confirms that the caller is an administrator of the requested school. It refuses to reset administrator accounts through this endpoint.
 
 Deploy it with:
 
@@ -167,7 +167,7 @@ The function performs its own authentication and school-role checks. The Users &
 
 ## Administrator account listing function
 
-The `admin-list-accounts` Edge Function returns the current school's account usernames, names and roles only after validating the caller's signed-in admin membership. It keeps the private username mapping table and Auth admin API on the server.
+The `admin-list-accounts` Edge Function at `supabase/functions/admin-list-accounts/index.ts` returns the current school's account usernames, names and roles only after validating the caller's signed-in admin membership. It keeps the private username mapping table and Auth admin API on the server.
 
 Deploy it with:
 
