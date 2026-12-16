@@ -8,7 +8,7 @@ left join pg_class c on c.relname=t.table_name
 left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
 order by t.table_name;
 
-select tablename, policyname, cmd, roles
+select tablename, policyname, cmd, roles, qual as using_expression, with_check as check_expression
 from pg_policies
 where schemaname='public'
   and tablename in (
