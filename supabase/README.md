@@ -96,7 +96,7 @@ supabase functions deploy admin-create-account --no-verify-jwt
 
 JWT verification is disabled at the gateway because the function performs its
 own bearer-token validation. It rejects requests without a valid signed-in admin
-session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. The Users & Roles screen now lists cloud accounts through the admin-list-accounts function and supports administrator-assisted password resets through admin-reset-account. Account removal is not yet implemented.
+session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. The Users & Roles screen now lists cloud accounts through the admin-list-accounts function and supports administrator-assisted password resets through admin-reset-account. Account removal is not yet implemented. Deploy the listing function with `supabase functions deploy admin-list-accounts --no-verify-jwt`.
 
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
@@ -106,7 +106,7 @@ matching RLS permissions are deliberately designed.
 
 
 Run `verify-shared-workspace-phase-2.sql` after applying the phase-two
-migration. Confirm all five tables report `rls_enabled = true`, then review
+migration. Confirm all seven phase-two tables report `rls_enabled = true`, then review
 the policy list and constraints. These checks are read-only.
 
 
