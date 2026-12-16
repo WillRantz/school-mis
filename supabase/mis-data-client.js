@@ -250,6 +250,20 @@
     const localAttendance = Array.isArray(raw.attendance) ? raw.attendance : [];
     const localLessons = Array.isArray(raw.lessons) ? raw.lessons : [];
     const localAssignments = Array.isArray(raw.assignments) ? raw.assignments : [];
+    const studentKeys = localStudents.map((student) => String(student?.id ?? "")).filter(Boolean);
+    if (new Set(studentKeys).size !== studentKeys.length) {
+      throw new Error("The browser data contains duplicate student IDs. Resolve those before migrating.");
+    }
+    const localStudentKeySet = new Set(studentKeys);
+    const skipped = {
+      behaviourWithoutStudent: localEntries.filter((entry) => !localStudentKeySet.has(String(entry.studentId))).length,
+      attendanceWithoutStudent: localAttendance.filter((record) => !localStudentKeySet.has(String(record.studentId))).length,
+      lessonsWithoutClass: localLessons.filter((lesson) => !String(lesson.className || "").trim()).length,
+      assignmentsWithoutTarget: localAssignments.filter((assignment) =>
+        !(assignment.studentId && localStudentKeySet.has(String(assignment.studentId))) &&
+        !String(assignment.className || "").trim()
+      ).length
+    };
     const classNames = [...new Set([
       ...localClasses,
       ...localStudents.map((student) => student.className).filter(Boolean),
@@ -401,6 +415,7 @@
       attendance: attendanceRows.length,
       lessons: lessonRows.length,
       assignments: assignmentRows.length,
+      skipped,
       note: "Local account records and passwords were not migrated."
     };
   }
