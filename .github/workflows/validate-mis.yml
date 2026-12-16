@@ -84,6 +84,8 @@ jobs:
               Path("supabase/shared-workspace-phase-2.sql"),
               Path("supabase/verify-shared-data-foundation.sql"),
               Path("supabase/verify-shared-workspace-phase-2.sql"),
+              Path("supabase/username-login-setup.sql"),
+              Path("supabase/verify-username-login-setup.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
