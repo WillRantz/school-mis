@@ -27,6 +27,8 @@ This folder contains the first additive database migration for the Arbor MIS.
 
 RLS grants school members class visibility, restricts students and behaviour entries to admins, assigned teachers, linked students, or linked parents, and reserves relationship changes for admins.
 
+The base migration also validates relationship ownership at write time: student-to-class, teacher-to-class, student-login-to-student, and parent-to-student links must all point to records and account roles in the same school. This is enforced by database policies, not only by the browser or account-creation function.
+
 This is a foundation, not a complete sync release. Attendance, lessons, assignments, notices, settings, migration/import, account provisioning, and frontend integration still need separate work and testing.
 
 
@@ -151,3 +153,15 @@ The login screen and all existing page actions still use the local demo account
 system. It must only be enabled after the Supabase login is connected and the
 admin, teacher, student and parent views have been tested. The migration is
 designed to run while signed in as the school's Supabase admin.
+
+
+## Current integration status and known gaps
+
+The shared-data adapter and one-time migration routine are preparation only. The existing sign-in form, user-management screen, attendance/learning screens, and other MIS features still operate on browser-local state. Do not treat the presence of the adapter as evidence that records are syncing between computers.
+
+Before switching the website, the remaining implementation must connect login/session restore/logout, load role-scoped cloud data into the existing screen model, write every supported change to Supabase, replace local-only user creation/reset/removal, and test each role against real RLS policies. The current migration routine imports core classes, students, behaviour, attendance, lessons, assignments, points levels and year groups; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events, audit history, and configurable point-reason lists). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
+
+The account-provisioning function currently supports teacher, student and parent accounts. The old prototype also has a separate Staff role and Admin role; neither should be silently converted or created through the teacher/student/parent endpoint. A role mapping and secure administrator account workflow must be completed before those account types are migrated.
+
+The synthetic Auth email address used for username-only accounts is not a recovery email. Password recovery therefore needs an administrator-assisted workflow or a real verified email address before the system is used with real accounts. Do not assume email-based password reset will work for these accounts.
+
