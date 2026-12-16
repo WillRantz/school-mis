@@ -33,7 +33,10 @@ order by c.relname;
 select
   policyname,
   tablename,
-  cmd
+  cmd,
+  roles,
+  qual as using_expression,
+  with_check as check_expression
 from pg_policies
 where schemaname = 'public'
   and tablename like 'mis\_%' escape '\'
