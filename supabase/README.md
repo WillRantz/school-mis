@@ -27,7 +27,7 @@ This folder contains the first additive database migration for the Arbor MIS.
 
 RLS grants school members class visibility, restricts students and behaviour entries to admins, assigned teachers, linked students, or linked parents, and reserves relationship changes for admins.
 
-The base migration also validates relationship ownership at write time: student-to-class, teacher-to-class, student-login-to-student, and parent-to-student links must all point to records and account roles in the same school. This is enforced by database policies, not only by the browser or account-creation function.
+The base migration also validates relationship ownership at write time: student-to-class, teacher-to-class, student-login-to-student, and parent-to-student links must all point to records and account roles in the same school. This is enforced by database policies, not only by the browser or account-creation function. If you already ran an earlier version of this migration, run the updated shared-data-foundation.sql again: its table creation is repeatable and it drops/recreates the policies so the additional checks take effect.
 
 This is a foundation, not a complete sync release. Attendance, lessons, assignments, notices, settings, migration/import, account provisioning, and frontend integration still need separate work and testing.
 
