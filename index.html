@@ -1744,6 +1744,28 @@ console.log("Supabase client initialised.");
       if(current !== null) localStorage.setItem(BACKUP_REASONS_KEY, current);
     }
   }
+  function mergeLocalIntoCloud(cloudData, localData){
+    function mergeValue(cloudValue, localValue){
+      if(Array.isArray(cloudValue) && Array.isArray(localValue)){
+        const out = cloudValue.slice();
+        const seen = new Set(out.map(item => item && typeof item === "object" && item.id !== undefined ? "id:" + item.id : "json:" + JSON.stringify(item)));
+        localValue.forEach(item => {
+          const key = item && typeof item === "object" && item.id !== undefined ? "id:" + item.id : "json:" + JSON.stringify(item);
+          if(!seen.has(key)){seen.add(key);out.push(item);}
+        });
+        return out;
+      }
+      if(cloudValue && localValue && typeof cloudValue === "object" && typeof localValue === "object" && !Array.isArray(cloudValue) && !Array.isArray(localValue)){
+        const out = {...cloudValue};
+        Object.keys(localValue).forEach(key => {out[key] = key in out ? mergeValue(out[key], localValue[key]) : localValue[key];});
+        return out;
+      }
+      return cloudValue === undefined ? localValue : cloudValue;
+    }
+    const merged = mergeValue(cloudData || {}, localData || {});
+    if(cloudData && cloudData.pointReasons) merged.pointReasons = cloudData.pointReasons;
+    return merged;
+  }
   function applyCloudData(cloudData){
     const incoming = cloudData && typeof cloudData === "object" && !Array.isArray(cloudData) ? {...cloudData} : {};
     delete incoming.__syncClientId;
@@ -1755,6 +1777,8 @@ console.log("Supabase client initialised.");
     localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(incoming));
     if(reasons && Array.isArray(reasons.positive) && Array.isArray(reasons.negative)){
       localStorage.setItem(LOCAL_REASONS_KEY, JSON.stringify(reasons));
+    }else{
+      localStorage.removeItem(LOCAL_REASONS_KEY);
     }
     if(typeof loadData === "function") loadData();
     if(typeof render === "function" && state && state.currentUser) render();
@@ -1804,12 +1828,30 @@ console.log("Supabase client initialised.");
       const cloudData = row && row.data && typeof row.data === "object" ? row.data : {};
       const cloudHasData = Object.keys(cloudData).some(key => key !== "__syncClientId");
       if(cloudHasData){
-        applyCloudData(cloudData);
+        if(localStorage.getItem("schoolMISCloudMergeDone") !== "yes"){
+          const localData = cloudPayload();
+          delete localData.__syncClientId;
+          const mergedData = mergeLocalIntoCloud(cloudData, localData);
+          const changed = JSON.stringify(mergedData) !== JSON.stringify(cloudData);
+          if(changed){
+            mergedData.__syncClientId = CLIENT_ID;
+            const {error:mergeError} = await supabaseClient.from("school_shared_data").upsert(
+              {school_id:SCHOOL_ID, data:mergedData},
+              {onConflict:"school_id"}
+            );
+            if(mergeError) throw mergeError;
+          }
+          localStorage.setItem("schoolMISCloudMergeDone","yes");
+          applyCloudData(mergedData);
+        }else{
+          applyCloudData(cloudData);
+        }
         lastCloudUpdatedAt = row.updated_at || null;
         setStatus("Synced to school", "#168452");
       }else{
         // First staff device safely seeds the empty shared row from its existing browser data.
         await pushCloud();
+        localStorage.setItem("schoolMISCloudMergeDone","yes");
         setStatus("Your existing records are now in the school database", "#168452");
       }
       if(channel) await supabaseClient.removeChannel(channel);
