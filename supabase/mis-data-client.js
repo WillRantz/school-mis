@@ -55,17 +55,11 @@
       throw new Error("This account is not linked to this school.");
     }
 
-    const { data: profile, error: profileError } = await client
-      .from("login_usernames")
-      .select("username")
-      .eq("user_id", userData.user.id)
-      .maybeSingle();
-    // login_usernames is deliberately private; username is returned by the
-    // login Edge Function in future versions, not queried from the browser.
+    // The private username mapping table is never queried from the browser.
     const metadataName = userData.user.user_metadata?.full_name || "";
     return {
       id: userData.user.id,
-      username: profileError ? "" : (profile?.username || ""),
+      username: String(data.username || ""),
       name: metadataName,
       role: ({ admin: "Admin", teacher: "Teacher", staff: "Staff", student: "Student", parent: "Parent" })[String(membership.role).toLowerCase()] || "User",
       schoolId: membership.school_id
