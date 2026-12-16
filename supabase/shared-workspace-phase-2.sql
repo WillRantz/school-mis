@@ -106,37 +106,52 @@ using (public.mis_can_view_student(student_id));
 drop policy if exists mis_attendance_staff_insert on public.mis_attendance;
 create policy mis_attendance_staff_insert on public.mis_attendance for insert to authenticated
 with check (
-  public.mis_is_school_admin(school_id)
-  or exists (
-    select 1 from public.mis_students s
-    join public.mis_teacher_classes tc on tc.class_id = s.class_id and tc.school_id = s.school_id
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where s.id = mis_attendance.student_id
-      and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
+  exists (
+    select 1 from public.mis_students st
+    where st.id = mis_attendance.student_id
+      and st.school_id = mis_attendance.school_id
+      and (
+        public.mis_is_school_admin(mis_attendance.school_id)
+        or exists (
+          select 1 from public.mis_teacher_classes tc
+          join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+          where tc.school_id = st.school_id and tc.class_id = st.class_id
+            and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+        )
+      )
   )
 );
 
 drop policy if exists mis_attendance_staff_update on public.mis_attendance;
 create policy mis_attendance_staff_update on public.mis_attendance for update to authenticated
 using (
-  public.mis_is_school_admin(school_id)
-  or exists (
-    select 1 from public.mis_students s
-    join public.mis_teacher_classes tc on tc.class_id = s.class_id and tc.school_id = s.school_id
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where s.id = mis_attendance.student_id and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
+  exists (
+    select 1 from public.mis_students st
+    where st.id = mis_attendance.student_id and st.school_id = mis_attendance.school_id
+      and (
+        public.mis_is_school_admin(mis_attendance.school_id)
+        or exists (
+          select 1 from public.mis_teacher_classes tc
+          join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+          where tc.school_id = st.school_id and tc.class_id = st.class_id
+            and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+        )
+      )
   )
 )
 with check (
-  public.mis_is_school_admin(school_id)
-  or exists (
-    select 1 from public.mis_students s
-    join public.mis_teacher_classes tc on tc.class_id = s.class_id and tc.school_id = s.school_id
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where s.id = mis_attendance.student_id and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
+  exists (
+    select 1 from public.mis_students st
+    where st.id = mis_attendance.student_id and st.school_id = mis_attendance.school_id
+      and (
+        public.mis_is_school_admin(mis_attendance.school_id)
+        or exists (
+          select 1 from public.mis_teacher_classes tc
+          join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+          where tc.school_id = st.school_id and tc.class_id = st.class_id
+            and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+        )
+      )
   )
 );
 
@@ -151,21 +166,33 @@ using (public.mis_can_access_class(class_id));
 drop policy if exists mis_lessons_staff_write on public.mis_lessons;
 create policy mis_lessons_staff_write on public.mis_lessons for all to authenticated
 using (
-  public.mis_is_school_admin(school_id)
-  or exists (
-    select 1 from public.mis_teacher_classes tc
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where tc.class_id = mis_lessons.class_id and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
+  exists (
+    select 1 from public.mis_classes c
+    where c.id = mis_lessons.class_id and c.school_id = mis_lessons.school_id
+      and (
+        public.mis_is_school_admin(mis_lessons.school_id)
+        or exists (
+          select 1 from public.mis_teacher_classes tc
+          join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+          where tc.class_id = c.id and tc.school_id = c.school_id
+            and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+        )
+      )
   )
 )
 with check (
-  public.mis_is_school_admin(school_id)
-  or exists (
-    select 1 from public.mis_teacher_classes tc
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where tc.class_id = mis_lessons.class_id and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
+  exists (
+    select 1 from public.mis_classes c
+    where c.id = mis_lessons.class_id and c.school_id = mis_lessons.school_id
+      and (
+        public.mis_is_school_admin(mis_lessons.school_id)
+        or exists (
+          select 1 from public.mis_teacher_classes tc
+          join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+          where tc.class_id = c.id and tc.school_id = c.school_id
+            and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+        )
+      )
   )
 );
 
@@ -179,22 +206,48 @@ using (
 drop policy if exists mis_assignments_staff_write on public.mis_assignments;
 create policy mis_assignments_staff_write on public.mis_assignments for all to authenticated
 using (
-  public.mis_is_school_admin(school_id)
-  or (class_id is not null and exists (
-    select 1 from public.mis_teacher_classes tc
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where tc.class_id = mis_assignments.class_id and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
-  ))
+  (
+    (class_id is null or exists (
+      select 1 from public.mis_classes c
+      where c.id = mis_assignments.class_id and c.school_id = mis_assignments.school_id
+    ))
+    and (student_id is null or exists (
+      select 1 from public.mis_students st
+      where st.id = mis_assignments.student_id and st.school_id = mis_assignments.school_id
+        and (mis_assignments.class_id is null or st.class_id = mis_assignments.class_id)
+    ))
+    and (
+      public.mis_is_school_admin(mis_assignments.school_id)
+      or (class_id is not null and exists (
+        select 1 from public.mis_teacher_classes tc
+        join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+        where tc.class_id = mis_assignments.class_id and tc.school_id = mis_assignments.school_id
+          and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+      ))
+    )
+  )
 )
 with check (
-  public.mis_is_school_admin(school_id)
-  or (class_id is not null and exists (
-    select 1 from public.mis_teacher_classes tc
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where tc.class_id = mis_assignments.class_id and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
-  ))
+  (
+    (class_id is null or exists (
+      select 1 from public.mis_classes c
+      where c.id = mis_assignments.class_id and c.school_id = mis_assignments.school_id
+    ))
+    and (student_id is null or exists (
+      select 1 from public.mis_students st
+      where st.id = mis_assignments.student_id and st.school_id = mis_assignments.school_id
+        and (mis_assignments.class_id is null or st.class_id = mis_assignments.class_id)
+    ))
+    and (
+      public.mis_is_school_admin(mis_assignments.school_id)
+      or (class_id is not null and exists (
+        select 1 from public.mis_teacher_classes tc
+        join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+        where tc.class_id = mis_assignments.class_id and tc.school_id = mis_assignments.school_id
+          and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+      ))
+    )
+  )
 );
 
 drop policy if exists mis_submission_select on public.mis_assignment_submissions;
