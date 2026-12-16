@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
     return reply(500, { error: "Account service is not configured." });
   }
 
-  const token = req.headers.get("Authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return reply(401, { error: "Sign in as an administrator first." });
 
   const auth = createClient(url, publicKey, { auth: { persistSession: false, autoRefreshToken: false } });
