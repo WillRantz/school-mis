@@ -173,7 +173,18 @@
         details: a.details || "",
         completed: Boolean(a.completed)
       })),
-      notices,
+      notices: notices.map((notice) => ({
+        id: notice.id,
+        title: notice.title,
+        body: notice.body,
+        audience: notice.audience,
+        published: notice.published,
+        color: notice.color || "",
+        expires: notice.expires_on || "",
+        createdByUserId: notice.created_by || "",
+        createdBy: notice.created_by === (client.auth.getUser().data?.user?.id || "") ? "You" : "School staff",
+        createdAt: notice.created_at ? new Date(notice.created_at).toLocaleString() : ""
+      })),
       settings: Object.fromEntries(settings.map((item) => [item.setting_key, item.setting_value])),
       levels: settings.find((item) => item.setting_key === "points_levels")?.setting_value || [],
       years: settings.find((item) => item.setting_key === "year_groups")?.setting_value || [],
@@ -338,10 +349,18 @@
       title: String(notice?.title || "").trim(),
       body: String(notice?.body || "").trim(),
       audience: ["all", "staff", "students", "parents"].includes(notice?.audience) ? notice.audience : "all",
-      published: Boolean(notice?.published)
+      published: notice?.published !== false,
+      expires_on: notice?.expires || null,
+      color: notice?.color || null
     }).select().single();
     if (error) throw error;
     return data;
+  }
+
+  async function deleteNotice(id) {
+    await requireSession();
+    const { error } = await client.from("mis_school_notices").delete().eq("id", id);
+    if (error) throw error;
   }
 
   async function listAccounts() {
@@ -640,6 +659,7 @@
     saveAssignment,
     saveSubmission,
     createNotice,
+    deleteNotice,
     resetAccountPassword,
     listAccounts,
     saveSettings,
