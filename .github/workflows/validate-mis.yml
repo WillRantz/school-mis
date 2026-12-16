@@ -69,6 +69,19 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/*/index.ts
+      - name: Verify administrator functions parse bearer tokens correctly
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          expected = r'match(/^Bearer\s+'
+          malformed = r'match(/^Bearer\\s+'
+          for name in ("admin-create-account", "admin-list-accounts", "admin-reset-account"):
+              source = Path(f"supabase/functions/{name}/index.ts").read_text(encoding="utf-8")
+              if expected not in source or malformed in source:
+                  raise SystemExit(f"Bearer token parsing check failed: {name}")
+              print(f"Bearer token parsing OK: {name}")
+          PY
 
   sql:
     runs-on: ubuntu-latest
