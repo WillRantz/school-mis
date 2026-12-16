@@ -288,6 +288,17 @@
     return data;
   }
 
+  async function listAccounts() {
+    await requireSession();
+    const { data, error } = await client.functions.invoke("admin-list-accounts", {
+      body: { school_id: SCHOOL_ID }
+    });
+    if (error || !Array.isArray(data?.accounts)) {
+      throw new Error(data?.error || error?.message || "School accounts could not be loaded.");
+    }
+    return data.accounts;
+  }
+
   async function resetAccountPassword(username, password) {
     await requireSession();
     const { data, error } = await client.functions.invoke("admin-reset-account", {
@@ -570,6 +581,7 @@
     saveSubmission,
     createNotice,
     resetAccountPassword,
+    listAccounts,
     saveSettings,
     migrateLocalData,
     createAccount
