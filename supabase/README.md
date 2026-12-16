@@ -72,10 +72,10 @@ The development branch already calls this function from its login screen, but th
 
 After the first migration has been applied and verified, run
 `shared-workspace-phase-2.sql` in the SQL Editor. This adds shared attendance,
-lessons, assignments, student submissions and school notices with row-level
-security. It is also additive and does not change the live website.
+lessons, assignments, student submissions, school notices and calendar events
+with row-level security. It is also additive and does not change the live website.
 
-If you already applied an earlier phase-two script, run the updated `shared-workspace-phase-2.sql` again so the notice expiry/colour columns and teacher notice policy are applied. The script is repeatable and refreshes its policies.
+If you already applied an earlier phase-two script, run the updated `shared-workspace-phase-2.sql` again so the notice expiry/colour columns, teacher notice policy and shared calendar event table are applied. The script is repeatable and refreshes its policies.
 
 The working branch now reads from these tables after login and writes several core workflows to them. It has not been tested against the live Supabase project, so do not treat it as production-ready or use it with real pupil records until the setup and role permissions have been verified.
 
