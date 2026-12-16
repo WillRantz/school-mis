@@ -68,6 +68,11 @@ create index if not exists mis_assignments_class_due_idx on public.mis_assignmen
 create index if not exists mis_assignments_student_due_idx on public.mis_assignments(student_id, due_date);
 create index if not exists mis_notices_school_created_idx on public.mis_school_notices(school_id, created_at desc);
 
+alter table public.mis_school_notices
+  add column if not exists expires_on date,
+  add column if not exists color text;
+
+
 -- Preserve legacy local-browser identifiers for safe repeatable migration.
 alter table public.mis_behaviour_entries
   add column if not exists legacy_id text;
@@ -372,8 +377,33 @@ using (
 
 drop policy if exists mis_notices_admin_write on public.mis_school_notices;
 create policy mis_notices_admin_write on public.mis_school_notices for all to authenticated
-using (public.mis_is_school_admin(school_id))
-with check (public.mis_is_school_admin(school_id) and (created_by is null or created_by = auth.uid()));
+using (
+  public.mis_is_school_admin(school_id)
+  or (
+    created_by = auth.uid()
+    and exists (
+      select 1 from public.school_members sm
+      where sm.school_id = mis_school_notices.school_id
+        and sm.user_id = auth.uid()
+        and lower(sm.role) = 'teacher'
+    )
+  )
+)
+with check (
+  (
+    public.mis_is_school_admin(school_id)
+    or (
+      created_by = auth.uid()
+      and exists (
+        select 1 from public.school_members sm
+        where sm.school_id = mis_school_notices.school_id
+          and sm.user_id = auth.uid()
+          and lower(sm.role) = 'teacher'
+      )
+    )
+  )
+  and (created_by is null or created_by = auth.uid() or public.mis_is_school_admin(school_id))
+);
 
 grant select, insert, update, delete on public.mis_attendance, public.mis_lessons,
   public.mis_assignments, public.mis_assignment_submissions, public.mis_school_notices
