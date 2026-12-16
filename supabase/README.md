@@ -126,8 +126,9 @@ administrator accounts.
 
 `mis-data-client.js` is loaded by the branch's `index.html` after the
 Supabase browser client. It exposes `window.ArbormisCloud` with username
-sign-in, sign-out, scoped workspace reads, behaviour inserts and attendance
-upserts. It does not replace the existing login form or local data model yet;
+sign-in, current-session identity lookup (including linked student/parent and
+teacher-class relationships), sign-out, scoped workspace reads, behaviour
+inserts and attendance upserts. It does not replace the existing login form or local data model yet;
 those changes are intentionally held until the migration and role-specific UI
 are ready. The private `login_usernames` table is never queried by the browser:
 the username is returned by the username-login Edge Function after successful
@@ -144,7 +145,7 @@ parent accounts.
 The browser adapter now includes an admin-only `migrateLocalData()` operation.
 It reads the current browser's `schoolMISPrototype` data and repeatably upserts
 classes, students, behaviour history, attendance, lessons, assignments, points
-levels and year groups. It deliberately ignores the local `accounts` array and
+levels, year groups and configurable positive/negative point reasons. It deliberately ignores the local `accounts` array and
 does not copy passwords. Legacy record IDs are used to avoid duplicate
 behaviour, lesson and assignment rows on repeat imports.
 
@@ -159,7 +160,7 @@ designed to run while signed in as the school's Supabase admin.
 
 The shared-data adapter and one-time migration routine are preparation only. The existing sign-in form, user-management screen, attendance/learning screens, and other MIS features still operate on browser-local state. Do not treat the presence of the adapter as evidence that records are syncing between computers.
 
-Before switching the website, the remaining implementation must connect login/session restore/logout, load role-scoped cloud data into the existing screen model, write every supported change to Supabase, replace local-only user creation/reset/removal, and test each role against real RLS policies. The current migration routine imports core classes, students, behaviour, attendance, lessons, assignments, points levels and year groups; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events, audit history, and configurable point-reason lists). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
+Before switching the website, the remaining implementation must connect login/session restore/logout, load role-scoped cloud data into the existing screen model, write every supported change to Supabase, replace local-only user creation/reset/removal, and test each role against real RLS policies. The current migration routine imports core classes, students, behaviour, attendance, lessons, assignments, points levels and year groups; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events, audit history, and other configurable school-wide options). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
 
 The account-provisioning function currently supports teacher, student and parent accounts. The old prototype also has a separate Staff role and Admin role; neither should be silently converted or created through the teacher/student/parent endpoint. A role mapping and secure administrator account workflow must be completed before those account types are migrated.
 
