@@ -1,0 +1,29 @@
+-- Read-only verification for shared-workspace-phase-2.sql
+select t.table_name, coalesce(c.relrowsecurity,false) as rls_enabled
+from (values
+ ('mis_attendance'),('mis_lessons'),('mis_assignments'),
+ ('mis_assignment_submissions'),('mis_school_notices')
+) as t(table_name)
+left join pg_class c on c.relname=t.table_name
+left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
+order by t.table_name;
+
+select tablename, policyname, cmd, roles
+from pg_policies
+where schemaname='public'
+  and tablename in (
+    'mis_attendance','mis_lessons','mis_assignments',
+    'mis_assignment_submissions','mis_school_notices'
+  )
+order by tablename, policyname;
+
+select conrelid::regclass as table_name, conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid in (
+  'public.mis_attendance'::regclass,
+  'public.mis_lessons'::regclass,
+  'public.mis_assignments'::regclass,
+  'public.mis_assignment_submissions'::regclass,
+  'public.mis_school_notices'::regclass
+)
+order by table_name, conname;
