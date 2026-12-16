@@ -24,6 +24,7 @@ where conrelid in (
   'public.mis_lessons'::regclass,
   'public.mis_assignments'::regclass,
   'public.mis_assignment_submissions'::regclass,
+  'public.mis_school_events'::regclass,
   'public.mis_school_notices'::regclass
 )
 order by table_name, conname;
