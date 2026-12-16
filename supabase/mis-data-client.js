@@ -238,6 +238,21 @@
     return data;
   }
 
+  async function updateBehaviour(entry) {
+    await requireSession();
+    if (!entry?.cloudId) throw new Error("This behaviour entry has not been loaded from the shared database.");
+    const { data, error } = await client.from("mis_behaviour_entries")
+      .update({
+        reason: String(entry.reason || "").trim(),
+        notes: entry.note || entry.notes || null,
+        status: entry.status || "Recorded",
+        level: Number(entry.level) || 1,
+        points: Number(entry.points)
+      }).eq("id", entry.cloudId).select().single();
+    if (error) throw error;
+    return data;
+  }
+
   async function saveAttendance(record, cloudStudentId) {
     await requireSession();
     const { data, error } = await client.from("mis_attendance").upsert({
@@ -619,6 +634,7 @@
     saveStudent,
     updateAssignmentCompletion,
     addBehaviour,
+    updateBehaviour,
     saveAttendance,
     saveLesson,
     saveAssignment,
