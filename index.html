@@ -1551,7 +1551,7 @@ async function migrateCloudDataFromThisBrowser(){
       state.students=workspace.students||[];state.entries=workspace.entries||[];
       state.attendance=workspace.attendance||[];state.lessons=workspace.lessons||[];
       state.assignments=workspace.assignments||[];state.notices=workspace.notices||[];
-      state.levels=workspace.levels?.length?workspace.levels:DEFAULT_LEVELS;
+      state.levels=workspace.levels&&Array.isArray(workspace.levels.positive)&&Array.isArray(workspace.levels.negative)?workspace.levels:DEFAULT_LEVELS;
       state.years=workspace.years?.length?workspace.years:state.years;
       state.pointReasons=workspace.pointReasons||{positive:[],negative:[]};
     });
@@ -1659,7 +1659,7 @@ setupRoleNav = function(){
     state.lessons = (workspace.lessons || []).map(item => ({...item, teacher:item.teacher || ""}));
     state.assignments = workspace.assignments || [];
     state.notices = workspace.notices || [];
-    state.levels = Array.isArray(workspace.levels) && workspace.levels.length ? workspace.levels : DEFAULT_LEVELS;
+    state.levels = workspace.levels && Array.isArray(workspace.levels.positive) && Array.isArray(workspace.levels.negative) ? workspace.levels : DEFAULT_LEVELS;
     state.years = Array.isArray(workspace.years) && workspace.years.length ? workspace.years : state.years;
     state.pointReasons = workspace.pointReasons || {positive:[],negative:[]};
     state.cloudSettings = workspace.settings || {};
