@@ -95,7 +95,7 @@ supabase functions deploy admin-create-account --no-verify-jwt
 
 JWT verification is disabled at the gateway because the function performs its
 own bearer-token validation. It rejects requests without a valid signed-in admin
-session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. It does not yet list existing cloud accounts or support account removal.
+session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. The Users & Roles screen now lists cloud accounts through the admin-list-accounts function. Account removal is not yet implemented.
 
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
@@ -169,3 +169,16 @@ supabase functions deploy admin-reset-account --no-verify-jwt
 ```
 
 The function performs its own authentication and school-role checks. The Users & Roles screen now invokes it for administrator-assisted resets. Username-only accounts still have no email recovery address.
+
+
+## Administrator account listing function
+
+The `admin-list-accounts` Edge Function returns the current school's account usernames, names and roles only after validating the caller's signed-in admin membership. It keeps the private username mapping table and Auth admin API on the server.
+
+Deploy it with:
+
+```sh
+supabase functions deploy admin-list-accounts --no-verify-jwt
+```
+
+The Users & Roles screen uses this function to display cloud accounts. Account removal remains disabled until a safe deletion workflow is added.
