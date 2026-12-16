@@ -80,6 +80,14 @@ alter table public.mis_attendance
   check (minutes_late is null or minutes_late >= 0);
 alter table public.mis_assignments
   add column if not exists completed boolean not null default false;
+alter table public.mis_lessons
+  add column if not exists legacy_id text;
+create unique index if not exists mis_lessons_school_legacy_id_uidx
+  on public.mis_lessons(school_id, legacy_id);
+alter table public.mis_assignments
+  add column if not exists legacy_id text;
+create unique index if not exists mis_assignments_school_legacy_id_uidx
+  on public.mis_assignments(school_id, legacy_id);
 
 -- School-wide points levels, year groups and other non-secret MIS settings.
 create table if not exists public.mis_school_settings (
