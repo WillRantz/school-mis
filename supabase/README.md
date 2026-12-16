@@ -75,3 +75,27 @@ security. It is also additive and does not change the live website.
 The website has not yet been switched to these tables. Do not import real pupil
 records until the front-end sync and role-account migration are completed and
 tested.
+
+
+## Admin account provisioning
+
+The repository includes `functions/admin-create-account/index.ts`. It is designed
+for an authenticated school admin and supports teacher, student and parent users.
+It checks the caller's `school_members` role server-side, creates a Supabase Auth
+user, stores the username mapping, and creates the required student/parent/class
+relationship. The service-role key is used only inside the Edge Function.
+
+Deploy it with:
+
+```sh
+supabase functions deploy admin-create-account --no-verify-jwt
+```
+
+JWT verification is disabled at the gateway because the function performs its
+own bearer-token validation. It rejects requests without a valid signed-in admin
+session. It does not yet replace the website's local-only Users & Roles screen;
+the front-end integration is a separate remaining task.
+
+The account function currently supports teacher, student and parent roles. Admin
+accounts should only be provisioned manually by the project owner until a
+separate, carefully restricted admin-invitation flow exists.
