@@ -102,7 +102,7 @@
 
   async function loadWorkspace() {
     await requireSession();
-    const [classes, students, behaviour, attendance, lessons, assignments, notices, settings] =
+    const [classes, students, behaviour, attendance, lessons, assignments, submissions, notices, settings] =
       await Promise.all([
         rows("mis_classes"),
         rows("mis_students"),
@@ -110,6 +110,7 @@
         rows("mis_attendance"),
         rows("mis_lessons"),
         rows("mis_assignments"),
+        rows("mis_assignment_submissions"),
         rows("mis_school_notices"),
         rows("mis_school_settings")
       ]);
@@ -176,7 +177,13 @@
         dueDate: a.due_date,
         details: a.details || "",
         comment: a.details || "",
-        completed: Boolean(a.completed)
+        completed: Boolean(a.completed),
+        submissions: submissions.filter(submission => submission.assignment_id === a.id).map(submission => ({
+          studentCloudId: submission.student_id,
+          completed: Boolean(submission.completed),
+          response: submission.response || "",
+          submittedAt: submission.submitted_at || null
+        }))
       })),
       notices: notices.map((notice) => ({
         id: notice.id,
