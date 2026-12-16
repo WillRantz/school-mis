@@ -1581,6 +1581,7 @@ setupRoleNav = function(){
     if(!["Admin","Teacher","Student","Parent"].includes(account.role))throw new Error("This account role is not enabled in the shared MIS yet. Ask the school administrator to review it.");
     if(account.role==="Student"&&!account.studentId)throw new Error("This student login is not linked to a student record. Ask the school administrator to correct the account.");
     if(account.role==="Parent"&&!(account.studentIds||[]).length)throw new Error("This parent login is not linked to a student record. Ask the school administrator to correct the account.");
+    if(account.role==="Teacher"&&!(account.classIds||[]).length)throw new Error("This teacher login has no assigned classes. Ask the school administrator to assign classes before signing in.");
     return account;
   }
   const originalRenderStudents = renderStudents;
