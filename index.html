@@ -1458,6 +1458,15 @@ setInterval(()=>{
 
 <!-- SUPABASE CONNECTION -->
 <script>
+// Supabase database connection
+const SUPABASE_URL = "https://uxmutidvfvrubzbmidnf.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bGN5V_urlFVNysGjhUFllA_3q6ZzZ2N";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
 const SUPABASE_URL = "https://uxmutidvfvrubzbmidnf.supabase.co";
 const SUPABASE_KEY = "sb_publishable_bGN5V_urlFVNysGjhUFllA_3q6ZzZ2N";
 
@@ -1471,9 +1480,10 @@ console.log("Supabase connected!");
 
 <!-- DATABASE TEST BUTTON -->
 <button onclick="testDatabase()">Test Database</button>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-async function testDatabase() {
+
+  async function testDatabase() {
   const { data, error } = await supabaseClient
     .from("test_items")
     .insert([{
