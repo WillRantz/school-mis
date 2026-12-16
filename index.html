@@ -315,7 +315,7 @@ async function saveUser(){
  if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use in this browser.");
  if(role==="Student"&&!studentId)return showToast("Link a student record for student accounts.");
  if(studentId&&state.accounts.some(a=>a.studentId===studentId))return showToast("That student already has a linked account in this browser.");
- const buttons=document.querySelectorAll("#modalFooter button");buttons.forEach(b=>b.disabled=true);
+ const buttons=document.querySelectorAll(".modal-foot button");buttons.forEach(b=>b.disabled=true);
  try{
   const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError)throw sessionError;
