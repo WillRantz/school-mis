@@ -763,14 +763,7 @@ function renderParentPortal(){
 
 
 // Demo-account convenience: allow a Parent account to be linked to a student who already has a Student login.
-saveUser=function(){
- const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
- if(!name||!username||password.length<6)return showToast("Enter a name, username and password of at least 6 characters.");
- if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use.");
- if(["Student","Parent"].includes(role)&&!studentId)return showToast("Link a student record for this account.");
- if(role==="Student"&&studentId&&state.accounts.some(a=>a.studentId===studentId&&a.role==="Student"))return showToast("That student already has a student login.");
- state.accounts.push({name,username,password,role,studentId});logAudit("Account created",username+" · "+role);saveData();closeModal();renderUsers();showToast("Demo account created.");
-};
+saveUser=function(){showToast("Secure cloud account management is required.");}
 // Restrict global search results to records the signed-in demo role is meant to see.
 renderGlobalSearch=function(){
  $("content").innerHTML=featurePage("Search everything","Search permitted student records, staff accounts, assignments, notices and calendar events.")+`<div class="panel"><div class="panel-body"><div class="field"><label for="globalSearchInput">Search</label><input id="globalSearchInput" placeholder="Type a name, class, subject, message title or event…" value="${esc(state.globalSearchQuery||"")}"></div><div id="globalSearchResults"></div></div></div>`;
@@ -1317,16 +1310,7 @@ updateAccountLinkField=function(){
   help.textContent=role==="Parent"?"Choose the child this parent or carer is allowed to view. Multiple parent accounts can link to the same student.":"Student accounts must be linked to a student record.";
   if(titleField)titleField.classList.toggle("hidden",!["Teacher","Staff","Admin"].includes(role));
 };
-saveUser=function(){
-  const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
-  const title=$("uTitle")?.value||"Mr";
-  if(!name||!username||password.length<6)return showToast("Enter a name, username and password of at least 6 characters.");
-  if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use.");
-  if((role==="Student"||role==="Parent")&&!studentId)return showToast("Link a student record for student and parent accounts.");
-  if(role==="Student"&&studentId&&state.accounts.some(a=>a.studentId===studentId&&a.role==="Student"))return showToast("That student already has a linked student account.");
-  state.accounts.push({name,username,password,role,studentId,title:["Teacher","Staff","Admin"].includes(role)?title:""});
-  saveData();closeModal();renderUsers();showToast("Account created.");
-};
+saveUser=function(){showToast("Secure cloud account management is required.");}
 
 // Keep the dashboard greeting aligned with the logged-in account.
 const _renderDashboardWithUserName=renderDashboard;
