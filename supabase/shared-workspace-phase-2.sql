@@ -106,7 +106,8 @@ using (public.mis_can_view_student(student_id));
 drop policy if exists mis_attendance_staff_insert on public.mis_attendance;
 create policy mis_attendance_staff_insert on public.mis_attendance for insert to authenticated
 with check (
-  exists (
+  (marked_by is null or marked_by = auth.uid())
+  and exists (
     select 1 from public.mis_students st
     where st.id = mis_attendance.student_id
       and st.school_id = mis_attendance.school_id
@@ -181,7 +182,8 @@ using (
   )
 )
 with check (
-  exists (
+  (teacher_user_id is null or teacher_user_id = auth.uid() or public.mis_is_school_admin(school_id))
+  and exists (
     select 1 from public.mis_classes c
     where c.id = mis_lessons.class_id and c.school_id = mis_lessons.school_id
       and (
@@ -229,7 +231,8 @@ using (
 )
 with check (
   (
-    (class_id is null or exists (
+    (created_by is null or created_by = auth.uid() or public.mis_is_school_admin(school_id))
+    and (class_id is null or exists (
       select 1 from public.mis_classes c
       where c.id = mis_assignments.class_id and c.school_id = mis_assignments.school_id
     ))
@@ -319,7 +322,7 @@ using (
 drop policy if exists mis_notices_admin_write on public.mis_school_notices;
 create policy mis_notices_admin_write on public.mis_school_notices for all to authenticated
 using (public.mis_is_school_admin(school_id))
-with check (public.mis_is_school_admin(school_id));
+with check (public.mis_is_school_admin(school_id) and (created_by is null or created_by = auth.uid()));
 
 grant select, insert, update, delete on public.mis_attendance, public.mis_lessons,
   public.mis_assignments, public.mis_assignment_submissions, public.mis_school_notices
