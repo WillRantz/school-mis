@@ -1439,8 +1439,16 @@ setInterval(()=>{
 <script>
 // Cloud-backed account creation replaces the prototype's browser-only password storage.
 renderUsers = function(){
-  $("content").innerHTML = pageHead("Users & roles","Create secure school accounts. Usernames and passwords are managed by Supabase.",'<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>') +
-    '<div class="notice" style="margin-bottom:16px">New teacher, student and parent accounts are created securely in Supabase. Existing local demo accounts are not real cloud accounts and are not shown here. Account listing and removal are being completed separately; do not use the old browser-only account records.</div><div class="panel"><div class="panel-body"><h3>Administrator account tools</h3><p class="muted">Use Add user to create a teacher, student or parent account. Password resets are available by username. Administrator and Staff accounts cannot be created through this screen.</p><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user password</button></div></div>';
+  $("content").innerHTML = pageHead("Users & roles","Create and manage secure school accounts.",'<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>') +
+    '<div class="notice" style="margin-bottom:16px">Accounts are loaded from Supabase. Teacher, student and parent accounts can be created here. Administrator and Staff account changes remain restricted.</div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody id="cloudAccountRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="panel-body"><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user's password</button></div></div>';
+  window.ArbormisCloud.listAccounts().then(accounts=>{
+    const target=$("cloudAccountRows");
+    if(!target||state.currentPage!=="users")return;
+    target.innerHTML=accounts.map(account=>'<tr><td>'+esc(account.name||"—")+'</td><td>'+esc(account.username||"—")+'</td><td><span class="pill pill-blue">'+esc(account.role)+'</span></td><td>'+(String(account.role).toLowerCase()==="admin"?'Administrator protected':'<button class="btn btn-outline btn-sm" onclick="resetCloudUserPasswordFor(\''+esc(account.username)+'\')">Reset password</button>')+'</td></tr>').join("") || '<tr><td colspan="4">No school accounts found.</td></tr>';
+  }).catch(error=>{
+    const target=$("cloudAccountRows");
+    if(target)target.innerHTML='<tr><td colspan="4">'+esc(error.message||"Accounts could not be loaded.")+'</td></tr>';
+  });
 };
 openUserModal = function(){
   const studentOptions = state.students.map(st => '<option value="' + esc(st.id) + '">' + esc(st.first+" "+st.last) + ' · ' + esc(st.id) + '</option>').join("");
@@ -1471,7 +1479,9 @@ saveUser = async function(){
 };
 async function resetCloudUserPassword(){
   const username=prompt("Enter the account username:");
-  if(!username)return;
+  if(username)await resetCloudUserPasswordFor(username);
+}
+async function resetCloudUserPasswordFor(username){
   const password=prompt("Enter a new password (at least 10 characters):");
   if(!password)return;
   if(password.length<10){showToast("Password must be at least 10 characters.");return;}
