@@ -104,3 +104,17 @@ separate, carefully restricted admin-invitation flow exists.
 Run `verify-shared-workspace-phase-2.sql` after applying the phase-two
 migration. Confirm all five tables report `rls_enabled = true`, then review
 the policy list and constraints. These checks are read-only.
+
+
+## Local-data backup safety
+
+The website's backup/export routine has been updated on this branch so it does
+not include the local `accounts` array. Older backups may contain locally stored
+passwords in plain text; treat any old backup files as sensitive and do not send
+them to anyone. The website still uses its old local account system until the
+Supabase login and data-sync integration is complete.
+
+Parent account provisioning accepts `student_ids` (an array) so one parent
+login can be linked to more than one child. A student login must be linked to
+exactly one student record. The admin-create-account function does not create
+administrator accounts.
