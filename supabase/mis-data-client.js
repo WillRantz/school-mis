@@ -162,6 +162,7 @@
         subject: l.subject || "",
         className: classById.get(l.class_id)?.name || "",
         teacherUserId: l.teacher_user_id,
+        teacher: l.teacher_user_id === currentUserId ? currentUserName : "School staff",
         date: l.lesson_date,
         details: l.details || ""
       })),
@@ -174,6 +175,7 @@
         studentId: studentById.get(a.student_id)?.local_student_id || "",
         dueDate: a.due_date,
         details: a.details || "",
+        comment: a.details || "",
         completed: Boolean(a.completed)
       })),
       notices: notices.map((notice) => ({
