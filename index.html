@@ -1493,7 +1493,7 @@ async function migrateCloudDataFromThisBrowser(){
   }catch(error){result.textContent=error.message||"The import could not be completed.";showToast(result.textContent);}
   finally{btn.disabled=false;btn.textContent="Import saved data to Supabase";}
 }
-async function resetCloudUserPassword(){
+async async function resetCloudUserPassword(){
   const username=prompt("Enter the account username:");
   if(username)await resetCloudUserPasswordFor(username);
 }
@@ -1542,7 +1542,7 @@ console.log("Supabase client initialised.");
     const value = String(role || "").toLowerCase();
     return ({admin:"Admin",teacher:"Teacher",staff:"Staff",student:"Student",parent:"Parent"}[value] || "");
   }
-  async function buildAccount(user, username){
+  async async function buildAccount(user, username){
     if(!window.ArbormisCloud) throw new Error("The school data service did not load. Refresh the page and try again.");
     const account = await window.ArbormisCloud.getCurrentUser();
     if(!account) throw new Error("This login does not have an active account in this school.");
@@ -1564,7 +1564,7 @@ console.log("Supabase client initialised.");
     originalRenderClasses();
     if(!isAdmin()) document.querySelectorAll('#content button[onclick="openClassModal()"]').forEach(button=>button.remove());
   };
-  async function loadCloudWorkspace(){
+  async async function loadCloudWorkspace(){
     const workspace = await window.ArbormisCloud.loadWorkspace();
     state.classes = (workspace.classes || []).map(item => item.name);
     state.cloudClassIdByName = Object.fromEntries((workspace.classes || []).map(item => [item.name, item.id]));
@@ -1579,7 +1579,7 @@ console.log("Supabase client initialised.");
     state.pointReasons = workspace.pointReasons || {positive:[],negative:[]};
     state.cloudSettings = workspace.settings || {};
   }
-  async function finishLogin(user, username){
+  async async function finishLogin(user, username){
     const account = await buildAccount(user, username);
     await loadCloudWorkspace();
     state.currentUser = account;
