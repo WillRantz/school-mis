@@ -190,7 +190,8 @@
         }))
       })),
       events: events.map((event) => ({
-        id: event.id,
+        id: event.legacy_id || event.id,
+        cloudId: event.id,
         title: event.title,
         details: event.details || "",
         date: event.event_date,
@@ -477,6 +478,7 @@
     const localAttendance = Array.isArray(raw.attendance) ? raw.attendance : [];
     const localLessons = Array.isArray(raw.lessons) ? raw.lessons : [];
     const localAssignments = Array.isArray(raw.assignments) ? raw.assignments : [];
+    const localEvents = Array.isArray(raw.schoolEvents) ? raw.schoolEvents : [];
     const studentKeys = localStudents.map((student) => String(student?.id ?? "")).filter(Boolean);
     if (new Set(studentKeys).size !== studentKeys.length) {
       throw new Error("The browser data contains duplicate student IDs. Resolve those before migrating.");
@@ -489,7 +491,8 @@
       assignmentsWithoutTarget: localAssignments.filter((assignment) =>
         !(assignment.studentId && localStudentKeySet.has(String(assignment.studentId))) &&
         !String(assignment.className || "").trim()
-      ).length
+      ).length,
+      eventsWithoutDateOrTitle: localEvents.filter(event => !String(event?.title || "").trim() || !String(event?.date || "").trim()).length
     };
     const classNames = [...new Set([
       ...localClasses,
@@ -616,6 +619,23 @@
       if (error) throw new Error("Could not migrate assignments: " + error.message);
     }
 
+    const eventRows = localEvents.filter(event => String(event?.title || "").trim() && String(event?.date || "").trim()).map((event, index) => ({
+      school_id: SCHOOL_ID,
+      legacy_id: String(event.id ?? ("legacy-event-" + index)),
+      created_by: user.id,
+      title: String(event.title).trim(),
+      details: event.details || null,
+      event_date: event.date,
+      start_time: event.time || null,
+      audience: ({Everyone:"all",Staff:"staff",Students:"students",Parents:"parents"})[event.audience] || "all",
+      published: true
+    }));
+    if (eventRows.length) {
+      const { error } = await client.from("mis_school_events")
+        .upsert(eventRows, { onConflict: "school_id,legacy_id" });
+      if (error) throw new Error("Could not migrate calendar events: " + error.message);
+    }
+
     let pointReasons = { positive: [], negative: [] };
     try {
       const savedReasons = localStorage.getItem("schoolMISPointReasons");
@@ -645,6 +665,7 @@
       attendance: attendanceRows.length,
       lessons: lessonRows.length,
       assignments: assignmentRows.length,
+      events: eventRows.length,
       skipped,
       note: "Local account records and passwords were not migrated."
     };
