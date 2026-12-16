@@ -2,7 +2,7 @@
 select t.table_name, coalesce(c.relrowsecurity,false) as rls_enabled
 from (values
  ('mis_attendance'),('mis_lessons'),('mis_assignments'),
- ('mis_assignment_submissions'),('mis_school_notices')
+ ('mis_assignment_submissions'),('mis_school_notices'),('mis_school_settings')
 ) as t(table_name)
 left join pg_class c on c.relname=t.table_name
 left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
@@ -13,7 +13,7 @@ from pg_policies
 where schemaname='public'
   and tablename in (
     'mis_attendance','mis_lessons','mis_assignments',
-    'mis_assignment_submissions','mis_school_notices'
+    'mis_assignment_submissions','mis_school_notices','mis_school_settings'
   )
 order by tablename, policyname;
 
@@ -27,3 +27,13 @@ where conrelid in (
   'public.mis_school_notices'::regclass
 )
 order by table_name, conname;
+
+select table_name, column_name, data_type
+from information_schema.columns
+where table_schema='public'
+  and (
+    (table_name='mis_attendance' and column_name='minutes_late')
+    or (table_name='mis_assignments' and column_name='completed')
+    or (table_name='mis_behaviour_entries' and column_name='legacy_id')
+  )
+order by table_name, column_name;
