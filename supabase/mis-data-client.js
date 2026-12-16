@@ -133,9 +133,13 @@
         studentId: studentById.get(e.student_id)?.local_student_id || "",
         type: e.entry_type,
         points: Number(e.points),
+        level: e.level || 1,
         reason: e.reason,
         notes: e.notes || "",
+        note: e.notes || "",
         date: e.occurred_on,
+        staff: e.staff_name || "",
+        status: e.status || "Recorded",
         staffUserId: e.staff_user_id
       })),
       attendance: attendance.map((a) => ({
@@ -181,9 +185,12 @@
       student_id: cloudStudentId,
       entry_type: entry.type,
       points: Number(entry.points),
+      level: Number(entry.level) || 1,
       reason: entry.reason,
       notes: entry.notes || entry.note || null,
       occurred_on: entry.date || new Date().toISOString().slice(0, 10),
+      staff_name: entry.staff || null,
+      status: entry.status || "Recorded",
       staff_user_id: null
     }, { onConflict: "school_id,legacy_id" }).select().single();
     if (error) throw error;
@@ -309,9 +316,12 @@
       student_id: studentIdByLocalId.get(String(entry.studentId)),
       entry_type: entry.type === "negative" ? "negative" : "positive",
       points: Number.isFinite(Number(entry.points)) ? Number(entry.points) : 0,
+      level: Number(entry.level) || 1,
       reason: String(entry.reason || "Legacy entry"),
       notes: entry.note || entry.notes || null,
       occurred_on: entry.date || new Date().toISOString().slice(0, 10),
+      staff_name: entry.staff || null,
+      status: entry.status || "Recorded",
       staff_user_id: null
     }));
 
