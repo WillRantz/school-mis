@@ -1483,8 +1483,7 @@ setInterval(()=>{
 
 </script>
 
-<!-- Supabase client library and single project connection.
-     This initialises the client only; MIS records are not synchronised yet. -->
+<!-- Supabase client library and project connection; the shared-data adapter below handles cloud-backed MIS records. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // Cloud-backed account creation replaces the prototype's browser-only password storage.
