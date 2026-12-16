@@ -464,7 +464,8 @@ setupRoleNav=function(){
   addNav("My lessons","studenttimetable","▦");
   addNav("My achievements","studentachievements","🏆");
   addNav("My profile","studentprofile","♙");
-  document.querySelectorAll('.nav-btn[data-page="studentpoints"],.nav-btn[data-page="studenttimetable"],.nav-btn[data-page="studentachievements"],.nav-btn[data-page="studentprofile"]').forEach(b=>b.classList.toggle("hidden",staffRole()));
+  const studentAccount=state.currentUser?.role==="Student";
+  document.querySelectorAll('.nav-btn[data-page="studentpoints"],.nav-btn[data-page="studenttimetable"],.nav-btn[data-page="studentachievements"],.nav-btn[data-page="studentprofile"]').forEach(b=>b.classList.toggle("hidden",!studentAccount));
 };
 const _misRenderStudentTabs=render;
 render=function(){
