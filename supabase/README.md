@@ -118,3 +118,20 @@ Parent account provisioning accepts `student_ids` (an array) so one parent
 login can be linked to more than one child. A student login must be linked to
 exactly one student record. The admin-create-account function does not create
 administrator accounts.
+
+
+## Browser data adapter (integration work in progress)
+
+`mis-data-client.js` is loaded by the branch's `index.html` after the
+Supabase browser client. It exposes `window.ArbormisCloud` with username
+sign-in, sign-out, scoped workspace reads, behaviour inserts and attendance
+upserts. It does not replace the existing login form or local data model yet;
+those changes are intentionally held until the migration and role-specific UI
+are ready. The private `login_usernames` table is never queried by the browser:
+the username is returned by the username-login Edge Function after successful
+authentication.
+
+A JavaScript syntax check has been run against the new adapter and all inline
+scripts in `index.html`. This is not a substitute for running the SQL against
+the actual Supabase project and testing with real admin, teacher, student and
+parent accounts.
