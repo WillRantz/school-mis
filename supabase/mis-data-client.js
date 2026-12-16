@@ -68,7 +68,7 @@
 
   async function loadWorkspace() {
     await requireSession();
-    const [classes, students, behaviour, attendance, lessons, assignments, notices] =
+    const [classes, students, behaviour, attendance, lessons, assignments, notices, settings] =
       await Promise.all([
         rows("mis_classes"),
         rows("mis_students"),
@@ -76,7 +76,8 @@
         rows("mis_attendance"),
         rows("mis_lessons"),
         rows("mis_assignments"),
-        rows("mis_school_notices")
+        rows("mis_school_notices"),
+        rows("mis_school_settings")
       ]);
 
     const classById = new Map(classes.map((item) => [item.id, item]));
@@ -109,7 +110,8 @@
         date: a.attendance_date,
         session: a.session,
         status: a.status,
-        comment: a.note || ""
+        comment: a.note || "",
+        minutesLate: a.minutes_late ?? null
       })),
       lessons: lessons.map((l) => ({
         id: l.id,
@@ -129,21 +131,24 @@
         dueDate: a.due_date,
         details: a.details || ""
       })),
-      notices
+      notices,
+      settings: Object.fromEntries(settings.map((item) => [item.setting_key, item.setting_value]))
     };
   }
 
   async function addBehaviour(entry, cloudStudentId) {
     await requireSession();
-    const { data, error } = await client.from("mis_behaviour_entries").insert({
+    const { data, error } = await client.from("mis_behaviour_entries").upsert({
       school_id: SCHOOL_ID,
+      legacy_id: entry.id == null ? null : String(entry.id),
       student_id: cloudStudentId,
       entry_type: entry.type,
       points: Number(entry.points),
       reason: entry.reason,
-      notes: entry.notes || null,
-      occurred_on: entry.date || new Date().toISOString().slice(0, 10)
-    }).select().single();
+      notes: entry.notes || entry.note || null,
+      occurred_on: entry.date || new Date().toISOString().slice(0, 10),
+      staff_user_id: (await client.auth.getUser()).data.user?.id || null
+    }, { onConflict: "school_id,legacy_id" }).select().single();
     if (error) throw error;
     return data;
   }
@@ -157,10 +162,28 @@
       session: record.session || "Day",
       status: record.status,
       note: record.comment || null,
+      minutes_late: record.minutesLate ?? null,
       marked_by: (await client.auth.getUser()).data.user?.id || null
     }, { onConflict: "student_id,attendance_date,session" }).select().single();
     if (error) throw error;
     return data;
+  }
+
+  async function saveSettings(values) {
+    await requireSession();
+    const user = (await client.auth.getUser()).data.user;
+    const records = Object.entries(values || {}).map(([setting_key, setting_value]) => ({
+      school_id: SCHOOL_ID,
+      setting_key,
+      setting_value,
+      updated_by: user?.id || null,
+      updated_at: new Date().toISOString()
+    }));
+    if (!records.length) return [];
+    const { data, error } = await client.from("mis_school_settings")
+      .upsert(records, { onConflict: "school_id,setting_key" }).select();
+    if (error) throw error;
+    return data || [];
   }
 
   async function createAccount(details) {
@@ -196,6 +219,7 @@
     loadWorkspace,
     addBehaviour,
     saveAttendance,
+    saveSettings,
     createAccount
   });
 })();
