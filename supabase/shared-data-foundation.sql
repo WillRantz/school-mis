@@ -202,15 +202,20 @@ using (public.mis_can_view_student(student_id));
 drop policy if exists mis_behaviour_admin_insert on public.mis_behaviour_entries;
 create policy mis_behaviour_admin_insert on public.mis_behaviour_entries for insert to authenticated
 with check (
-  public.mis_is_school_admin(school_id)
-  or exists (
-    select 1 from public.mis_teacher_classes tc
-    join public.mis_students s on s.class_id = tc.class_id and s.school_id = tc.school_id
-    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
-    where s.id = mis_behaviour_entries.student_id
-      and tc.school_id = mis_behaviour_entries.school_id
-      and tc.teacher_user_id = auth.uid()
-      and lower(sm.role) = 'teacher'
+  (staff_user_id is null or staff_user_id = auth.uid())
+  and exists (
+    select 1 from public.mis_students st
+    where st.id = mis_behaviour_entries.student_id
+      and st.school_id = mis_behaviour_entries.school_id
+      and (
+        public.mis_is_school_admin(mis_behaviour_entries.school_id)
+        or exists (
+          select 1 from public.mis_teacher_classes tc
+          join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+          where tc.school_id = st.school_id and tc.class_id = st.class_id
+            and tc.teacher_user_id = auth.uid() and lower(sm.role) = 'teacher'
+        )
+      )
   )
 );
 
