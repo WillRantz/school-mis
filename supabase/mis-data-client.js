@@ -163,6 +163,27 @@
     return data;
   }
 
+  async function createAccount(details) {
+    await requireSession();
+    const payload = {
+      school_id: SCHOOL_ID,
+      name: String(details?.name || "").trim(),
+      username: String(details?.username || "").trim(),
+      password: String(details?.password || ""),
+      role: String(details?.role || "").toLowerCase()
+    };
+    if (Array.isArray(details?.studentIds)) payload.student_ids = details.studentIds;
+    if (Array.isArray(details?.classIds)) payload.class_ids = details.classIds;
+
+    const { data, error } = await client.functions.invoke("admin-create-account", {
+      body: payload
+    });
+    if (error || !data?.user_id) {
+      throw new Error(data?.error || error?.message || "Account could not be created.");
+    }
+    return data;
+  }
+
   async function signOut() {
     const { error } = await client.auth.signOut();
     if (error) throw error;
@@ -174,6 +195,7 @@
     signOut,
     loadWorkspace,
     addBehaviour,
-    saveAttendance
+    saveAttendance,
+    createAccount
   });
 })();
