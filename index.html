@@ -417,7 +417,7 @@ const _misSetupStudentTabs=setupRoleNav;
 setupRoleNav=function(){
   _misSetupStudentTabs();
   addNav("My points","studentpoints","★");
-  addNav("My timetable","studenttimetable","▦");
+  addNav("My lessons","studenttimetable","▦");
   addNav("My achievements","studentachievements","🏆");
   addNav("My profile","studentprofile","♙");
   document.querySelectorAll('.nav-btn[data-page="studentpoints"],.nav-btn[data-page="studenttimetable"],.nav-btn[data-page="studentachievements"],.nav-btn[data-page="studentprofile"]').forEach(b=>b.classList.toggle("hidden",staffRole()));
@@ -1540,7 +1540,7 @@ console.log("Supabase client initialised.");
 const _setupRoleNavCloudCore = setupRoleNav;
 setupRoleNav = function(){
   _setupRoleNavCloudCore();
-  const notCloudReady = new Set(["alerts","messages","pastoral","calendar","detentions","cover","audit","permissions","parentportal"]);
+  const notCloudReady = new Set(["alerts","messages","pastoral","calendar","detentions","cover","audit","permissions","parentportal","staffdashboard"]);
   document.querySelectorAll(".nav-btn").forEach(button=>{
     if(notCloudReady.has(button.dataset.page)) button.classList.add("hidden");
   });
