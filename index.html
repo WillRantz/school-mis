@@ -1546,7 +1546,7 @@ async function migrateCloudDataFromThisBrowser(){
   let localPreview={};
   try{localPreview=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}")||{};}catch(error){showToast("The saved browser data could not be read.");return;}
   const countOf=key=>Array.isArray(localPreview[key])?localPreview[key].length:0;
-  const preview="The saved data in this browser contains "+countOf("students")+" students, "+countOf("entries")+" behaviour records, "+countOf("attendance")+" attendance records, "+countOf("lessons")+" lessons and "+countOf("assignments")+" assignments. Import these records into the shared school database? Matching records will be updated; passwords and browser accounts will not be copied.";
+  const preview="The saved data in this browser contains "+countOf("students")+" students, "+countOf("entries")+" behaviour records, "+countOf("attendance")+" attendance records, "+countOf("lessons")+" lessons, "+countOf("assignments")+" assignments and "+countOf("schoolEvents")+" calendar events. Import these records into the shared school database? Matching records will be updated; passwords and browser accounts will not be copied.";
   if(!confirm(preview))return;
   const btn=$("migrateCloudDataBtn"), result=$("cloudMigrationResult");
   btn.disabled=true;btn.textContent="Importing…";result.textContent="Please keep this page open while the records are checked and imported.";
@@ -1557,12 +1557,12 @@ async function migrateCloudDataFromThisBrowser(){
       state.cloudClassIdByName=Object.fromEntries((workspace.classes||[]).map(item=>[item.name,item.id]));
       state.students=workspace.students||[];state.entries=workspace.entries||[];
       state.attendance=workspace.attendance||[];state.lessons=workspace.lessons||[];
-      state.assignments=workspace.assignments||[];state.notices=workspace.notices||[];
+      state.assignments=workspace.assignments||[];state.notices=workspace.notices||[];state.schoolEvents=workspace.events||[];
       state.levels=workspace.levels&&Array.isArray(workspace.levels.positive)&&Array.isArray(workspace.levels.negative)?workspace.levels:DEFAULT_LEVELS;
       state.years=workspace.years?.length?workspace.years:state.years;
       state.pointReasons=workspace.pointReasons||{positive:[],negative:[]};
     });
-    result.textContent="Imported "+summary.classes+" classes, "+summary.students+" students, "+summary.behaviour+" behaviour records, "+summary.attendance+" attendance records, "+summary.lessons+" lessons and "+summary.assignments+" assignments. Skipped: "+Object.values(summary.skipped||{}).reduce((sum,n)=>sum+n,0)+".";
+    result.textContent="Imported "+summary.classes+" classes, "+summary.students+" students, "+summary.behaviour+" behaviour records, "+summary.attendance+" attendance records, "+summary.lessons+" lessons, "+summary.assignments+" assignments and "+summary.events+" calendar events. Skipped: "+Object.values(summary.skipped||{}).reduce((sum,n)=>sum+n,0)+".";
     showToast("School data imported to Supabase.");
   }catch(error){result.textContent=error.message||"The import could not be completed.";showToast(result.textContent);}
   finally{btn.disabled=false;btn.textContent="Import saved data to Supabase";}
