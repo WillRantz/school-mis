@@ -129,7 +129,8 @@
         status: s.status
       })),
       entries: behaviour.map((e) => ({
-        id: e.id,
+        id: e.legacy_id || e.id,
+        cloudId: e.id,
         studentId: studentById.get(e.student_id)?.local_student_id || "",
         type: e.entry_type,
         points: Number(e.points),
@@ -152,7 +153,8 @@
         minutesLate: a.minutes_late ?? null
       })),
       lessons: lessons.map((l) => ({
-        id: l.id,
+        id: l.legacy_id || l.id,
+        cloudId: l.id,
         title: l.title,
         subject: l.subject || "",
         className: classById.get(l.class_id)?.name || "",
@@ -161,13 +163,15 @@
         details: l.details || ""
       })),
       assignments: assignments.map((a) => ({
-        id: a.id,
+        id: a.legacy_id || a.id,
+        cloudId: a.id,
         title: a.title,
         subject: a.subject || "",
         className: classById.get(a.class_id)?.name || "",
         studentId: studentById.get(a.student_id)?.local_student_id || "",
         dueDate: a.due_date,
-        details: a.details || ""
+        details: a.details || "",
+        completed: Boolean(a.completed)
       })),
       notices,
       settings: Object.fromEntries(settings.map((item) => [item.setting_key, item.setting_value])),
