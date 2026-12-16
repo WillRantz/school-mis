@@ -63,3 +63,29 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase Edge Functions
         run: deno check supabase/functions/*/index.ts
+
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL SQL parser
+        run: python -m pip install pglast
+      - name: Parse Supabase SQL scripts
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          paths = [
+              Path("supabase/shared-data-foundation.sql"),
+              Path("supabase/shared-workspace-phase-2.sql"),
+              Path("supabase/verify-shared-data-foundation.sql"),
+              Path("supabase/verify-shared-workspace-phase-2.sql"),
+          ]
+          for path in paths:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {path}")
+          PY
