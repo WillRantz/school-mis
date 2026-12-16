@@ -1,6 +1,6 @@
 /* Arbor MIS shared-data adapter.
- * Loaded after the Supabase JS client. Not wired into the live login flow yet.
- * All row access is protected by the database RLS policies.
+ * Loaded after the Supabase JS client. Supplies authenticated workspace reads and writes.
+ * All row access is protected by database RLS policies; privileged Auth operations stay server-side.
  */
 (function () {
   "use strict";
