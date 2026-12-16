@@ -110,3 +110,5 @@ jobs:
               parse_sql(path.read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {path}")
           PY
+      - name: Check browser adapter, database schema and RLS contracts
+        run: python scripts/validate-cloud-contract.py
