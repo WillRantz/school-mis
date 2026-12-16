@@ -141,7 +141,8 @@ using (
   )
 )
 with check (
-  exists (
+  (marked_by is null or marked_by = auth.uid())
+  and exists (
     select 1 from public.mis_students st
     where st.id = mis_attendance.student_id and st.school_id = mis_attendance.school_id
       and (
