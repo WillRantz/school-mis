@@ -81,6 +81,7 @@ Deno.serve(async (req: Request) => {
       refresh_token: data.session.refresh_token,
       expires_in: data.session.expires_in,
       token_type: data.session.token_type,
+      username,
       user: data.user,
     });
   } catch (error) {
