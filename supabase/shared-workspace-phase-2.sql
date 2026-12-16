@@ -68,6 +68,44 @@ create index if not exists mis_assignments_class_due_idx on public.mis_assignmen
 create index if not exists mis_assignments_student_due_idx on public.mis_assignments(student_id, due_date);
 create index if not exists mis_notices_school_created_idx on public.mis_school_notices(school_id, created_at desc);
 
+-- Preserve legacy local-browser identifiers for safe repeatable migration.
+alter table public.mis_behaviour_entries
+  add column if not exists legacy_id text;
+create unique index if not exists mis_behaviour_school_legacy_id_uidx
+  on public.mis_behaviour_entries(school_id, legacy_id);
+
+-- Additional fields used by the current browser MIS.
+alter table public.mis_attendance
+  add column if not exists minutes_late integer
+  check (minutes_late is null or minutes_late >= 0);
+alter table public.mis_assignments
+  add column if not exists completed boolean not null default false;
+
+-- School-wide points levels, year groups and other non-secret MIS settings.
+create table if not exists public.mis_school_settings (
+  school_id uuid not null references public.schools(id) on delete cascade,
+  setting_key text not null,
+  setting_value jsonb not null default '{}'::jsonb,
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  primary key (school_id, setting_key)
+);
+alter table public.mis_school_settings enable row level security;
+
+drop policy if exists mis_settings_member_read on public.mis_school_settings;
+create policy mis_settings_member_read on public.mis_school_settings for select to authenticated
+using (public.mis_is_school_member(school_id));
+
+drop policy if exists mis_settings_admin_write on public.mis_school_settings;
+create policy mis_settings_admin_write on public.mis_school_settings for all to authenticated
+using (public.mis_is_school_admin(school_id))
+with check (
+  public.mis_is_school_admin(school_id)
+  and (updated_by is null or updated_by = auth.uid())
+);
+
+grant select, insert, update, delete on public.mis_school_settings to authenticated;
+
 create or replace function public.mis_can_access_class(p_class_id uuid)
 returns boolean
 language sql
