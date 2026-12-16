@@ -95,7 +95,7 @@ supabase functions deploy admin-create-account --no-verify-jwt
 
 JWT verification is disabled at the gateway because the function performs its
 own bearer-token validation. It rejects requests without a valid signed-in admin
-session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. It does not yet list existing cloud accounts or support account removal.
+session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. It does not yet list existing cloud accounts or support account removal.
 
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
@@ -109,11 +109,7 @@ the policy list and constraints. These checks are read-only.
 
 ## Local-data backup safety
 
-The website's backup/export routine has been updated on this branch so it does
-not include the local `accounts` array. Older backups may contain locally stored
-passwords in plain text; treat any old backup files as sensitive and do not send
-them to anyone. The website still uses its old local account system until the
-Supabase login and data-sync integration is complete.
+The working branch now removes legacy browser-stored account objects/passwords from the local MIS store during startup and no longer recreates demo admin, teacher or student passwords. Its save routine also excludes account objects. Older backups may still contain locally stored passwords in plain text; treat any old backup files as sensitive and do not send them to anyone. This cleanup is only in the working branch until it is reviewed and released.
 
 Parent account provisioning accepts `student_ids` (an array) so one parent
 login can be linked to more than one child. A student login must be linked to
