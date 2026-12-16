@@ -99,3 +99,8 @@ the front-end integration is a separate remaining task.
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
 separate, carefully restricted admin-invitation flow exists.
+
+
+Run `verify-shared-workspace-phase-2.sql` after applying the phase-two
+migration. Confirm all five tables report `rls_enabled = true`, then review
+the policy list and constraints. These checks are read-only.
