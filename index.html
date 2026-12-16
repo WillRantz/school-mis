@@ -307,8 +307,38 @@ function renderUsers(){
  $("content").innerHTML=pageHead("Users & roles","Create individual accounts with unique usernames and passwords. Admin access required.",`<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>`)+
  `<div class="notice" style="margin-bottom:16px">Prototype limitation: accounts and passwords are stored in this browser only and are not secure authentication. Do not use real pupil data or real passwords here. A production MIS needs server-side accounts, hashed passwords, access controls and audit logs.</div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Linked student</th><th>Actions</th></tr></thead><tbody>${state.accounts.map((a,i)=>`<tr><td>${esc(a.name)}</td><td>${esc(a.username)}</td><td><span class="pill pill-blue">${esc(a.role)}</span></td><td>${esc(a.studentId||"—")}</td><td>${a.username!=="admin"?`<button class="btn btn-outline btn-sm" onclick="resetUserPassword(${i})">Reset password</button> <button class="btn btn-red btn-sm" onclick="deleteUser(${i})">Remove</button>`:"Built-in demo admin"}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
-function openUserModal(){openModal("Add account",`<div class="form-grid"><div class="field"><label>Full name *</label><input id="uName" required></div><div class="field"><label>Username *</label><input id="uUsername" required></div><div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="6"></div><div class="field"><label>Role *</label><select id="uRole"><option>Teacher</option><option>Staff</option><option>Admin</option><option>Student</option></select></div><div class="field span-2"><label>Link student record (for student role)</label><select id="uStudent"><option value="">No linked student</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)}</option>`).join("")}</select></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);}
-function saveUser(){const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;if(!name||!username||password.length<6)return showToast("Enter a name, username and password of at least 6 characters.");if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use.");if(role==="Student"&&!studentId)return showToast("Link a student record for student accounts.");if(studentId&&state.accounts.some(a=>a.studentId===studentId))return showToast("That student already has a linked account.");state.accounts.push({name,username,password,role,studentId});saveData();closeModal();renderUsers();showToast("Account created.");}
+function openUserModal(){openModal("Add account",`<div class="form-grid"><div class="field"><label>Full name *</label><input id="uName" required></div><div class="field"><label>Username *</label><input id="uUsername" required></div><div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10"></div><div class="field"><label>Role *</label><select id="uRole"><option>Teacher</option><option>Student</option></select></div><div class="field span-2"><label>Link student record (for student role)</label><select id="uStudent"><option value="">No linked student</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)}</option>`).join("")}</select></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);}
+async function saveUser(){
+ const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
+ if(!name||!username||password.length<10)return showToast("Enter a name, username and password of at least 10 characters.");
+ if(!/^[a-zA-Z0-9._-]{3,40}$/.test(username))return showToast("Username must be 3–40 characters using letters, numbers, dots, hyphens or underscores.");
+ if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use in this browser.");
+ if(role==="Student"&&!studentId)return showToast("Link a student record for student accounts.");
+ if(studentId&&state.accounts.some(a=>a.studentId===studentId))return showToast("That student already has a linked account in this browser.");
+ const buttons=document.querySelectorAll("#modalFooter button");buttons.forEach(b=>b.disabled=true);
+ try{
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!sessionData.session)throw new Error("Your admin session has expired. Sign in again.");
+  const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{
+   school_id:"1c78dfe0-364a-4422-9614-91646f873035",
+   name,username,password,role:role.toLowerCase(),student_id:studentId||null
+  }});
+  if(error){
+   let message=data?.error||error.message||"The account could not be created.";
+   try{const response=error.context;if(response&&typeof response.clone==="function"){const body=await response.clone().json();message=body.error||message;}}catch(_){}
+   throw new Error(message);
+  }
+  if(!data?.user_id)throw new Error(data?.error||"The account service did not confirm account creation.");
+  state.accounts.push({name,username,role,studentId});
+  saveData();closeModal();renderUsers();
+  showToast("Account created in Supabase. The user can now sign in.");
+ }catch(error){
+  console.error("Cloud account creation failed:",error);
+  showToast(error.message||"The account could not be created.");
+  buttons.forEach(b=>b.disabled=false);
+ }
+}
 function resetUserPassword(i){const p=prompt("Enter a new password (at least 6 characters):");if(!p)return;if(p.length<6)return showToast("Password must be at least 6 characters.");state.accounts[i].password=p;saveData();showToast("Password reset.");}
 function deleteUser(i){if(!isAdmin()||!confirm("Remove this account?"))return;state.accounts.splice(i,1);saveData();renderUsers();showToast("Account removed.");}
 function manageStudentStatus(id,status){if(!isAdmin())return showToast("Only an admin can suspend or expel students.");const s=student(id);if(!confirm(`Set ${s.first} ${s.last} to ${status}? This will restrict their student login.`))return;s.status=status;saveData();showToast(`Student status updated: ${status}.`);renderStudents();}
