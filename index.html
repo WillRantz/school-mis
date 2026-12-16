@@ -765,15 +765,7 @@ function renderParentPortal(){
 }
 
 
-// Demo-account convenience: allow a Parent account to be linked to a student who already has a Student login.
-saveUser=function(){
- const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
- if(!name||!username||password.length<6)return showToast("Enter a name, username and password of at least 6 characters.");
- if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use.");
- if(["Student","Parent"].includes(role)&&!studentId)return showToast("Link a student record for this account.");
- if(role==="Student"&&studentId&&state.accounts.some(a=>a.studentId===studentId&&a.role==="Student"))return showToast("That student already has a student login.");
- state.accounts.push({name,username,password,role,studentId});logAudit("Account created",username+" · "+role);saveData();closeModal();renderUsers();showToast("Demo account created.");
-};
+// Legacy local-only account creation has been removed. All accounts must be created in Supabase.
 // Restrict global search results to records the signed-in demo role is meant to see.
 renderGlobalSearch=function(){
  $("content").innerHTML=featurePage("Search everything","Search permitted student records, staff accounts, assignments, notices and calendar events.")+`<div class="panel"><div class="panel-body"><div class="field"><label for="globalSearchInput">Search</label><input id="globalSearchInput" placeholder="Type a name, class, subject, message title or event…" value="${esc(state.globalSearchQuery||"")}"></div><div id="globalSearchResults"></div></div></div>`;
@@ -851,11 +843,11 @@ openUserModal=function(){
 updateAccountLinkField=function(){
   const role=$("uRole")?.value,field=$("uStudentField"),sel=$("uStudent"),label=$("uStudentLabel"),help=$("uStudentHelp");
   if(!field||!sel)return;
-  const linkedRequired=role==="Student"||role==="Parent";
+  const linkedRequired=role==="Student";
   field.classList.toggle("hidden",!linkedRequired);
   sel.required=linkedRequired;
-  label.textContent=role==="Parent"?"Link to their child *":"Link student record *";
-  help.textContent=role==="Parent"?"Choose the child this parent or carer is allowed to view. Multiple parent accounts can link to the same student.":"Student accounts must be linked to a student record.";
+  label.textContent="Link student record *";
+  help.textContent="Student accounts must be linked to a student record.";
 };
 
 
@@ -1303,8 +1295,8 @@ openUserModal=function(){
   openModal("Add account",`<div class="form-grid">
     <div class="field"><label>Full name *</label><input id="uName" required autocomplete="off"></div>
     <div class="field"><label>Username *</label><input id="uUsername" required autocomplete="off"></div>
-    <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="6" autocomplete="new-password"></div>
-    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Staff">Staff</option><option value="Admin">Admin</option><option value="Student">Student</option><option value="Parent">Parent / carer</option></select></div>
+    <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10" autocomplete="new-password"></div>
+    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option></select></div>
     <div class="field" id="uTitleField"><label>Staff title *</label><select id="uTitle"><option>Mr</option><option>Mrs</option><option>Miss</option></select></div>
     <div class="field span-2" id="uStudentField"><label id="uStudentLabel">Link student record</label><select id="uStudent"><option value="">Choose a student…</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)} · ${esc(s.className)}</option>`).join("")}</select><small class="muted" id="uStudentHelp">Student and parent accounts must be linked to a student record. A parent can be linked to a student who already has their own student login.</small></div>
   </div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);
@@ -1318,7 +1310,7 @@ updateAccountLinkField=function(){
   sel.required=linkedRequired;
   label.textContent=role==="Parent"?"Link to their child *":"Link student record *";
   help.textContent=role==="Parent"?"Choose the child this parent or carer is allowed to view. Multiple parent accounts can link to the same student.":"Student accounts must be linked to a student record.";
-  if(titleField)titleField.classList.toggle("hidden",!["Teacher","Staff","Admin"].includes(role));
+  if(titleField)titleField.classList.toggle("hidden",role!=="Teacher");
 };
 saveUser=async function(){
   const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
