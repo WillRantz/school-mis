@@ -177,6 +177,43 @@
     };
   }
 
+  async function saveClass(name, yearGroup) {
+    await requireSession();
+    const { data, error } = await client.from("mis_classes").upsert({
+      school_id: SCHOOL_ID,
+      name: String(name || "").trim(),
+      year_group: yearGroup || null
+    }, { onConflict: "school_id,name" }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function saveStudent(student, cloudClassId) {
+    await requireSession();
+    const payload = {
+      school_id: SCHOOL_ID,
+      local_student_id: String(student.id || "").trim(),
+      first_name: String(student.first || "").trim(),
+      last_name: String(student.last || "").trim(),
+      year_group: student.year || null,
+      class_id: cloudClassId || null,
+      house: student.house || null,
+      status: student.status || "Active"
+    };
+    const { data, error } = await client.from("mis_students")
+      .upsert(payload, { onConflict: "school_id,local_student_id" }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateAssignmentCompletion(assignmentId, completed) {
+    await requireSession();
+    const { data, error } = await client.from("mis_assignments")
+      .update({ completed: Boolean(completed) }).eq("id", assignmentId).select().single();
+    if (error) throw error;
+    return data;
+  }
+
   async function addBehaviour(entry, cloudStudentId) {
     await requireSession();
     const { data, error } = await client.from("mis_behaviour_entries").upsert({
@@ -574,6 +611,9 @@
     getCurrentUser,
     signOut,
     loadWorkspace,
+    saveClass,
+    saveStudent,
+    updateAssignmentCompletion,
     addBehaviour,
     saveAttendance,
     saveLesson,
