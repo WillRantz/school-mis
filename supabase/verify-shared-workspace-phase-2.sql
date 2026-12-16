@@ -38,5 +38,6 @@ where table_schema='public'
     or (table_name='mis_behaviour_entries' and column_name in ('level','staff_name','status'))
     or (table_name='mis_lessons' and column_name='legacy_id')
     or (table_name='mis_assignments' and column_name='legacy_id')
+    or (table_name='mis_school_notices' and column_name in ('expires_on','color'))
   )
 order by table_name, column_name;
