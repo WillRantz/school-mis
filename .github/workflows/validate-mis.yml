@@ -1,0 +1,65 @@
+name: Validate MIS code
+
+on:
+  push:
+    branches:
+      - supabase-auth-sync-work
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser adapter
+        run: node --check supabase/mis-data-client.js
+      - name: Extract and check inline browser scripts
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Extractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.capture = False
+                  self.current = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.capture = not any(k.lower() == "src" for k, _ in attrs)
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.capture:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.capture:
+                      self.scripts.append("".join(self.current))
+                      self.capture = False
+                      self.current = []
+
+          parser = Extractor()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          for number, source in enumerate(parser.scripts):
+              Path(f"/tmp/mis-inline-{number}.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(parser.scripts)} inline script blocks.")
+          PY
+          for file in /tmp/mis-inline-*.js; do node --check "$file"; done
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/*/index.ts
