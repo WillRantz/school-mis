@@ -22,6 +22,7 @@
 
   async function rows(table, query) {
     let request = client.from(table).select("*");
+    if (table !== "mis_assignment_submissions") request = request.eq("school_id", SCHOOL_ID);
     if (query) request = query(request);
     const { data, error } = await request;
     if (error) throw error;
@@ -64,18 +65,18 @@
     if (account.role === "Student") {
       const { data, error } = await client.from("mis_student_users")
         .select("student_id, mis_students(local_student_id)")
-        .eq("user_id", authUser.id);
+        .eq("school_id", SCHOOL_ID).eq("user_id", authUser.id);
       if (error) throw error;
       account.studentId = data?.[0]?.mis_students?.local_student_id || null;
     } else if (account.role === "Parent") {
       const { data, error } = await client.from("mis_parent_students")
         .select("student_id, mis_students(local_student_id)")
-        .eq("parent_user_id", authUser.id);
+        .eq("school_id", SCHOOL_ID).eq("parent_user_id", authUser.id);
       if (error) throw error;
       account.studentIds = (data || []).map((row) => row.mis_students?.local_student_id).filter(Boolean);
       account.studentId = account.studentIds[0] || null;
     } else if (account.role === "Teacher") {
-      const { data, error } = await client.from("mis_teacher_classes").select("class_id").eq("teacher_user_id", authUser.id);
+      const { data, error } = await client.from("mis_teacher_classes").select("class_id").eq("school_id", SCHOOL_ID).eq("teacher_user_id", authUser.id);
       if (error) throw error;
       account.classIds = (data || []).map((row) => row.class_id);
     }
@@ -102,7 +103,7 @@
 
   async function loadWorkspace() {
     await requireSession();
-    const [classes, students, behaviour, attendance, lessons, assignments, submissions, notices, settings] =
+    const [classes, students, behaviour, attendance, lessons, assignments, notices, settings] =
       await Promise.all([
         rows("mis_classes"),
         rows("mis_students"),
@@ -110,10 +111,12 @@
         rows("mis_attendance"),
         rows("mis_lessons"),
         rows("mis_assignments"),
-        rows("mis_assignment_submissions"),
         rows("mis_school_notices"),
         rows("mis_school_settings")
       ]);
+    const submissions = assignments.length
+      ? await rows("mis_assignment_submissions", request => request.in("assignment_id", assignments.map(assignment => assignment.id)))
+      : [];
 
     const classById = new Map(classes.map((item) => [item.id, item]));
     const studentById = new Map(students.map((item) => [item.id, item]));
@@ -236,7 +239,7 @@
   async function updateAssignmentCompletion(assignmentId, completed) {
     await requireSession();
     const { data, error } = await client.from("mis_assignments")
-      .update({ completed: Boolean(completed) }).eq("id", assignmentId).select().single();
+      .update({ completed: Boolean(completed) }).eq("school_id", SCHOOL_ID).eq("id", assignmentId).select().single();
     if (error) throw error;
     return data;
   }
@@ -339,7 +342,7 @@
     await requireSession();
     const user = (await client.auth.getUser()).data.user;
     const { data: link, error: linkError } = await client.from("mis_student_users")
-      .select("student_id").eq("user_id", user.id).eq("student_id", studentId).maybeSingle();
+      .select("student_id").eq("school_id", SCHOOL_ID).eq("user_id", user.id).eq("student_id", studentId).maybeSingle();
     if (linkError || !link) throw new Error("This student account is not linked to the selected student.");
     const { data, error } = await client.from("mis_assignment_submissions").upsert({
       assignment_id: assignmentId,
@@ -371,7 +374,7 @@
 
   async function deleteNotice(id) {
     await requireSession();
-    const { error } = await client.from("mis_school_notices").delete().eq("id", id);
+    const { error } = await client.from("mis_school_notices").delete().eq("school_id", SCHOOL_ID).eq("id", id);
     if (error) throw error;
   }
 
