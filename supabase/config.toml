@@ -1,2 +1,5 @@
 [functions.username-login]
 verify_jwt = false
+
+[functions.admin-create-account]
+verify_jwt = false
