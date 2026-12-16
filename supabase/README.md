@@ -5,7 +5,7 @@ This folder contains the first additive database migration for the Arbor MIS.
 ## Important
 - This does not change the live GitHub Pages website.
 - Do not put a Supabase secret/service-role key in `index.html` or share it in chat.
-- The existing browser-based login and localStorage data are not replaced by this migration.
+- The SQL migrations do not change the website. The development branch now uses Supabase Auth and shared tables for selected workflows; the original browser data must still be imported separately.
 - Apply this SQL only after confirming the existing `schools` and `school_members` tables have the columns used below: `schools.id`, and `school_members.school_id`, `school_members.user_id`, `school_members.role`.
 - The current school member role for the owner must be exactly `admin` (case-insensitive).
 
@@ -16,6 +16,9 @@ This folder contains the first additive database migration for the Arbor MIS.
 4. Run it.
 5. If it reports an error, stop and send the exact error text. Do not repeatedly rerun modified SQL.
 6. Once it succeeds, run `verify-shared-data-foundation.sql` and check that all six tables show `rls_enabled = true`.
+7. Run `shared-workspace-phase-2.sql`, then `verify-shared-workspace-phase-2.sql`.
+8. Run `username-login-setup.sql` to create the private username mapping table. Link the existing admin using the commented INSERT in that file, replacing the placeholder with the admin's Auth user UUID.
+9. Run `verify-username-login-setup.sql`. It should show RLS enabled, service-role access enabled, and no select access for `anon` or `authenticated`.
 
 ## Tables created
 - `mis_classes`
@@ -29,7 +32,7 @@ RLS grants school members class visibility, restricts students and behaviour ent
 
 The base migration also validates relationship ownership at write time: student-to-class, teacher-to-class, student-login-to-student, and parent-to-student links must all point to records and account roles in the same school. This is enforced by database policies, not only by the browser or account-creation function. If you already ran an earlier version of this migration, run the updated shared-data-foundation.sql again: its table creation is repeatable and it drops/recreates the policies so the additional checks take effect.
 
-This is a foundation, not a complete sync release. Attendance, lessons, assignments, notices, settings, migration/import, account provisioning, and frontend integration still need separate work and testing.
+This is a foundation, not a complete sync release. The development branch connects selected attendance, lessons, assignments, notices/settings, account provisioning and migration workflows. Remaining MIS modules, full edit/delete support and live role testing are still outstanding.
 
 
 ## Username login Edge Function
@@ -50,7 +53,7 @@ The function accepts either of the standard/new key variable names:
 The secret/service-role key must exist only in Supabase function secrets. Never add
 it to this repository, the website, or a message.
 
-### Deploy (only when ready to switch the website to Supabase Auth)
+### Deploy (only as part of the tested development-branch rollout)
 
 From the repository root, with the Supabase CLI linked to the correct project:
 
@@ -62,9 +65,7 @@ The `--no-verify-jwt` option is required because users are not signed in when th
 call the login endpoint. The function itself only returns a session after Supabase
 Auth verifies the password. Keep Supabase Auth rate limits enabled.
 
-Do not deploy this as a replacement until the website login integration and
-account migration are ready. Existing teacher, student, and parent demo accounts
-are not automatically converted into Supabase Auth accounts by this function.
+The development branch already calls this function from its login screen, but the live `main` website has not been replaced. Deploy only after the SQL setup, secrets and role tests are complete. Existing teacher, student, and parent demo accounts are not automatically converted into Supabase Auth accounts by this function; recreate them through the administrator account screen with new passwords.
 
 
 ## Phase 2: attendance, learning and notices
@@ -97,7 +98,9 @@ session. The Users & Roles screen now creates teacher, student and parent accoun
 
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
-separate, carefully restricted admin-invitation flow exists.
+separate, carefully restricted admin-invitation flow exists. Unsupported legacy
+Staff roles are blocked from using the shared workspace until a role mapping and
+matching RLS permissions are deliberately designed.
 
 
 Run `verify-shared-workspace-phase-2.sql` after applying the phase-two
@@ -139,9 +142,9 @@ The Users & Roles screen exposes this operation to signed-in administrators. It 
 
 ## Current integration status and known gaps
 
-The sign-in form now uses Supabase Auth and loads the role-scoped shared workspace after login. The administrator can import the current browser's saved core records. Class and student changes, behaviour entries, attendance, lesson and assignment creation, assignment completion, and point-reason settings now write to Supabase. Other prototype features and some edit/delete workflows still use browser-local state. Do not treat the whole MIS as fully cloud-synchronised yet.
+The sign-in form now uses Supabase Auth and loads the role-scoped shared workspace after login. The administrator can import the current browser's saved core records. Class and student changes, student status, behaviour entries and administrator amendments, attendance, lesson and assignment creation, assignment completion, and point-reason settings now write to Supabase. Parent accounts can link multiple children; student sign-in checks the linked record's status. Other prototype features and some edit/delete workflows still use browser-local state. Do not treat the whole MIS as fully cloud-synchronised yet.
 
-Before treating the website as a production shared cloud MIS, the remaining implementation must finish all edit/delete workflows, cloud sync for the remaining prototype features, cloud account removal and Staff/Admin account handling, and test each role against real RLS policies. The current branch has not been tested against the live Supabase project. The current migration routine imports core classes, students, behaviour (including level, staff display name and status), attendance, lessons, assignments, points levels, year groups and configurable point reasons; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events and audit history). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
+Before treating the website as a production shared cloud MIS, the remaining implementation must finish all edit/delete workflows, cloud sync for the remaining prototype features, cloud account removal and Staff/Admin account handling, and test each role against real RLS policies. The current branch passes automated JavaScript, Edge Function type and SQL syntax checks, but has not been tested against the live Supabase project. The current migration routine imports core classes, students, behaviour (including level, staff display name and status), attendance, lessons, assignments, points levels, year groups and configurable point reasons; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events and audit history). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
 
 The account-provisioning function currently supports teacher, student and parent accounts. The old prototype also has a separate Staff role and Admin role; neither should be silently converted or created through the teacher/student/parent endpoint. A role mapping and secure administrator account workflow must be completed before those account types are migrated.
 
@@ -185,3 +188,10 @@ The `admin-reset-account` function is now present in the repository and configur
 supabase functions deploy admin-reset-account --no-verify-jwt
 supabase functions deploy admin-list-accounts --no-verify-jwt
 ```
+
+
+## Private username mapping table
+
+`username-login-setup.sql` creates the private `login_usernames` table used by the username-login function. It enables RLS, grants access only to the Supabase service role, and deliberately creates no browser-facing policies. Add the existing administrator's Auth user UUID using the commented INSERT in the script. Never grant `anon` or `authenticated` users direct access to this table.
+
+Run `verify-username-login-setup.sql` to confirm the table is protected.
