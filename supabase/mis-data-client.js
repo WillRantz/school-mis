@@ -132,7 +132,10 @@
         details: a.details || ""
       })),
       notices,
-      settings: Object.fromEntries(settings.map((item) => [item.setting_key, item.setting_value]))
+      settings: Object.fromEntries(settings.map((item) => [item.setting_key, item.setting_value])),
+      levels: settings.find((item) => item.setting_key === "points_levels")?.setting_value || [],
+      years: settings.find((item) => item.setting_key === "year_groups")?.setting_value || [],
+      pointReasons: settings.find((item) => item.setting_key === "point_reasons")?.setting_value || { positive: [], negative: [] }
     };
   }
 
@@ -335,9 +338,25 @@
       if (error) throw new Error("Could not migrate assignments: " + error.message);
     }
 
+    let pointReasons = { positive: [], negative: [] };
+    try {
+      const savedReasons = localStorage.getItem("schoolMISPointReasons");
+      if (savedReasons) {
+        const parsedReasons = JSON.parse(savedReasons);
+        if (parsedReasons && typeof parsedReasons === "object") {
+          pointReasons = {
+            positive: Array.isArray(parsedReasons.positive) ? parsedReasons.positive : [],
+            negative: Array.isArray(parsedReasons.negative) ? parsedReasons.negative : []
+          };
+        }
+      }
+    } catch (_) {
+      throw new Error("The saved point-reason settings could not be read. No settings were migrated.");
+    }
     const { error: settingsError } = await client.from("mis_school_settings").upsert([
-      { school_id: SCHOOL_ID, setting_key: "points_levels", setting_value: raw.levels || {}, updated_by: user.id },
-      { school_id: SCHOOL_ID, setting_key: "year_groups", setting_value: raw.years || [], updated_by: user.id }
+      { school_id: SCHOOL_ID, setting_key: "points_levels", setting_value: raw.levels || [], updated_by: user.id },
+      { school_id: SCHOOL_ID, setting_key: "year_groups", setting_value: raw.years || [], updated_by: user.id },
+      { school_id: SCHOOL_ID, setting_key: "point_reasons", setting_value: pointReasons, updated_by: user.id }
     ], { onConflict: "school_id,setting_key" });
     if (settingsError) throw new Error("Could not migrate school settings: " + settingsError.message);
 
