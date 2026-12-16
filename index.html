@@ -269,11 +269,47 @@ async function saveAttendance(){
  try{for(const item of records){if(!item.student.cloudId)throw new Error("Student "+item.student.id+" has not been imported into the shared database.");await window.ArbormisCloud.saveAttendance(item.record,item.student.cloudId);}saveData();showToast("Class register saved to the shared school database.");renderAttendance();}
  catch(error){showToast(error.message||"The register could not be saved.");}
 }
+function assignmentCompletedForStudent(assignment,localStudentId){
+ const target=state.students.find(studentRecord=>studentRecord.id===localStudentId);
+ const submission=(assignment.submissions||[]).find(item=>item.studentCloudId===target?.cloudId);
+ return submission?Boolean(submission.completed):Boolean(assignment.completed);
+}
+function assignmentProgressLabel(assignment){
+ const targets=assignment.studentId?state.students.filter(studentRecord=>studentRecord.id===assignment.studentId):state.students.filter(studentRecord=>studentRecord.className===assignment.className);
+ const completed=targets.filter(target=>assignmentCompletedForStudent(assignment,target.id)).length;
+ return completed+"/"+targets.length+" completed";
+}
+async function markAssignmentComplete(cloudAssignmentId){
+ if(state.currentUser?.role!=="Student")return;
+ const target=currentStudent(),assignment=state.assignments.find(item=>item.cloudId===cloudAssignmentId);
+ if(!target?.cloudId||!assignment)return showToast("This assignment or student record is not linked to the shared database.");
+ if(assignmentCompletedForStudent(assignment,target.id))return showToast("This assignment is already marked as completed.");
+ try{
+   await window.ArbormisCloud.saveSubmission(assignment.cloudId,target.cloudId,"Marked complete",true);
+   assignment.submissions=assignment.submissions||[];
+   const existing=assignment.submissions.find(item=>item.studentCloudId===target.cloudId);
+   if(existing){existing.completed=true;existing.response="Marked complete";existing.submittedAt=new Date().toISOString();}
+   else assignment.submissions.push({studentCloudId:target.cloudId,completed:true,response:"Marked complete",submittedAt:new Date().toISOString()});
+   saveData();showToast("Assignment marked as completed.");renderLearning();
+ }catch(error){showToast(error.message||"The assignment could not be marked complete.");}
+}
 function renderLearning(){
- const linkedIds=state.currentUser?.role==="Parent"?(state.currentUser.studentIds||[]):[state.currentUser?.studentId].filter(Boolean);const linkedChildren=state.students.filter(st=>linkedIds.includes(st.id));const linkedClasses=new Set(linkedChildren.map(st=>st.className));const mine=staffRole()?state.assignments:state.assignments.filter(a=>linkedIds.includes(a.studentId)||linkedClasses.has(a.className));
- $("content").innerHTML=pageHead(staffRole()?"Lessons & assignments":"Lessons & assignments",staffRole()?"Add lessons and assignments, then track completion.":"View your lessons and assignment deadlines.",staffRole()?`<button class="btn btn-outline" onclick="openLessonModal()">＋ Add lesson</button><button class="btn btn-primary" onclick="openAssignmentModal()">＋ Add assignment</button>`:"")+
- (staffRole()?`<div class="panel" style="margin-bottom:17px"><div class="panel-head"><h3>Lessons</h3></div><div class="table-wrap"><table><thead><tr><th>Lesson</th><th>Subject</th><th>Class</th><th>Teacher</th><th>Date</th><th>Details</th></tr></thead><tbody>${state.lessons.map(l=>`<tr><td>${esc(l.title)}</td><td>${esc(l.subject)}</td><td>${esc(l.className)}</td><td>${esc(l.teacher)}</td><td>${esc(l.date)}</td><td>${esc(l.details||"—")}</td></tr>`).join("")||'<tr><td colspan="6">No lessons added.</td></tr>'}</tbody></table></div></div>`:"")+
- `<div class="panel"><div class="panel-head"><h3>Assignments</h3><span class="muted">${mine.length} items</span></div><div class="table-wrap"><table><thead><tr><th>Assignment</th><th>Class / student</th><th>Due date</th><th>Comment</th><th>Status</th>${staffRole()?"<th>Update</th>":""}</tr></thead><tbody>${mine.map(a=>`<tr><td><strong>${esc(a.title)}</strong></td><td>${esc(a.className||student(a.studentId).first+" "+student(a.studentId).last)}</td><td>${esc(a.dueDate||"—")}</td><td>${esc(a.comment||"—")}</td><td><span class="pill ${a.completed?"pill-positive":"pill-amber"}">${a.completed?"Completed":"Not completed"}</span></td>${staffRole()?`<td><button class="btn btn-sm ${a.completed?"btn-outline":"btn-green"}" onclick="toggleAssignment(${a.id})">${a.completed?"Mark not done":"Mark completed"}</button></td>`:""}</tr>`).join("")||`<tr><td colspan="${staffRole()?6:5}">No assignments yet.</td></tr>`}</tbody></table></div></div>`;
+ const linkedIds=state.currentUser?.role==="Parent"?(state.currentUser.studentIds||[]):[state.currentUser?.studentId].filter(Boolean);
+ const linkedChildren=state.students.filter(studentRecord=>linkedIds.includes(studentRecord.id));
+ const parentView=state.currentUser?.role==="Parent",studentView=state.currentUser?.role==="Student";
+ const rows=staffRole()?state.assignments.map(assignment=>({assignment,child:null})):linkedChildren.flatMap(child=>state.assignments.filter(assignment=>assignment.studentId?assignment.studentId===child.id:assignment.className===child.className).map(assignment=>({assignment,child})));
+ let html=pageHead("Lessons & assignments",staffRole()?"Add lessons and assignments, then track completion.":"View lessons and assignment deadlines.",staffRole()?'<button class="btn btn-outline" onclick="openLessonModal()">＋ Add lesson</button><button class="btn btn-primary" onclick="openAssignmentModal()">＋ Add assignment</button>':"");
+ if(staffRole()){
+   html+='<div class="panel" style="margin-bottom:17px"><div class="panel-head"><h3>Lessons</h3></div><div class="table-wrap"><table><thead><tr><th>Lesson</th><th>Subject</th><th>Class</th><th>Teacher</th><th>Date</th><th>Details</th></tr></thead><tbody>'+state.lessons.map(lesson=>'<tr><td>'+esc(lesson.title)+'</td><td>'+esc(lesson.subject)+'</td><td>'+esc(lesson.className)+'</td><td>'+esc(lesson.teacher)+'</td><td>'+esc(lesson.date)+'</td><td>'+esc(lesson.details||"—")+'</td></tr>').join("")+'</tbody></table></div></div>';
+ }
+ html+='<div class="panel"><div class="panel-head"><h3>Assignments</h3><span class="muted">'+rows.length+' items</span></div><div class="table-wrap"><table><thead><tr><th>Assignment</th><th>'+(parentView?"Student":staffRole()?"Class / student":"Class")+'</th><th>Due date</th><th>Comment</th><th>Status</th>'+(studentView?'<th>Action</th>':"")+'</tr></thead><tbody>'+rows.map(({assignment,child})=>{
+   const completed=child?assignmentCompletedForStudent(assignment,child.id):false;
+   const status=staffRole()?assignmentProgressLabel(assignment):completed?"Completed":"Not completed";
+   const classOrChild=parentView?child.first+" "+child.last:assignment.className||(assignment.studentId?student(assignment.studentId).first+" "+student(assignment.studentId).last:"—");
+   const action=studentView&&!completed&&assignment.cloudId?"<td><button class=\"btn btn-sm btn-green\" onclick=\"markAssignmentComplete('"+esc(assignment.cloudId)+"')\">Mark complete</button></td>":studentView?"<td>—</td>":"";
+   return "<tr><td><strong>"+esc(assignment.title)+"</strong></td><td>"+esc(classOrChild)+"</td><td>"+esc(assignment.dueDate||"—")+"</td><td>"+esc(assignment.comment||"—")+"</td><td><span class=\"pill "+(status==="Completed"?"pill-positive":status==="Not completed"?"pill-amber":"pill-blue")+"\">"+esc(status)+"</span></td>"+action+"</tr>";
+ }).join("")+'</tbody></table></div></div>';
+ $("content").innerHTML=html;
 }
 function openLessonModal(){openModal("Add lesson",`<div class="form-grid"><div class="field"><label>Lesson title *</label><input id="lTitle" required></div><div class="field"><label>Subject *</label><input id="lSubject" required></div><div class="field"><label>Class *</label><select id="lClass">${state.classes.map(c=>`<option>${esc(c)}</option>`).join("")}</select></div><div class="field"><label>Teacher</label><input id="lTeacher" value="${esc(state.currentUser.name)}"></div><div class="field"><label>Date</label><input id="lDate" type="date" value="${today}"></div><div class="field span-2"><label>Lesson details</label><textarea id="lDetails"></textarea></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveLesson()">Save lesson</button>`);}
 async function saveLesson(){const title=$("lTitle").value.trim(),subject=$("lSubject").value.trim();if(!title||!subject)return showToast("Enter a lesson title and subject.");const className=$("lClass").value,classId=state.cloudClassIdByName?.[className];if(!classId)return showToast("This class has not been imported into the shared database yet.");const lesson={id:Date.now(),title,subject,className,teacher:$("lTeacher").value.trim(),date:$("lDate").value,details:$("lDetails").value.trim()};try{const saved=await window.ArbormisCloud.saveLesson(lesson,classId);lesson.id=saved.legacy_id||saved.id;lesson.cloudId=saved.id;state.lessons.push(lesson);saveData();closeModal();renderLearning();showToast("Lesson saved to the shared school database.");}catch(error){showToast(error.message||"The lesson could not be saved.");}}
