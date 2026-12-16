@@ -1061,13 +1061,33 @@ else { $("username").value="admin"; $("password").value="School123!"; }
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // Never include locally stored account records or plaintext passwords in exports.
+  function getSafeBackupData() {
+    const data = getStoredData();
+    for (const [key, raw] of Object.entries(data)) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          if (Array.isArray(parsed.accounts)) {
+            delete parsed.accounts;
+            data[key] = JSON.stringify(parsed);
+          }
+        }
+      } catch (_) {
+        // Preserve unrelated non-JSON local storage values unchanged.
+      }
+    }
+    return data;
+  }
+
   function makeBackup() {
     return {
       format: "arbor-mis-json-backup",
       version: 1,
       createdAt: new Date().toISOString(),
       storageType: "localStorage",
-      data: getStoredData()
+      data: getSafeBackupData(),
+      securityNote: "Local account records and passwords are intentionally excluded."
     };
   }
 
@@ -1142,7 +1162,7 @@ else { $("username").value="admin"; $("password").value="School123!"; }
           version: 1,
           createdAt: new Date().toISOString(),
           storageType: "localStorage",
-          data: currentData
+          data: getSafeBackupData()
         },
         "arbor-mis-before-restore-" +
           new Date().toISOString().slice(0, 10) + ".json"
