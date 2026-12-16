@@ -103,7 +103,7 @@
 
   async function loadWorkspace() {
     await requireSession();
-    const [classes, students, behaviour, attendance, lessons, assignments, notices, settings] =
+    const [classes, students, behaviour, attendance, lessons, assignments, events, notices, settings] =
       await Promise.all([
         rows("mis_classes"),
         rows("mis_students"),
@@ -111,6 +111,7 @@
         rows("mis_attendance"),
         rows("mis_lessons"),
         rows("mis_assignments"),
+        rows("mis_school_events"),
         rows("mis_school_notices"),
         rows("mis_school_settings")
       ]);
@@ -187,6 +188,17 @@
           response: submission.response || "",
           submittedAt: submission.submitted_at || null
         }))
+      })),
+      events: events.map((event) => ({
+        id: event.id,
+        title: event.title,
+        details: event.details || "",
+        date: event.event_date,
+        time: event.start_time ? String(event.start_time).slice(0,5) : "",
+        audience: ({all:"Everyone",staff:"Staff",students:"Students",parents:"Parents"})[event.audience] || "Everyone",
+        createdByUserId: event.created_by || "",
+        createdBy: event.created_by === currentUserId ? currentUserName : "School staff",
+        createdAt: event.created_at ? new Date(event.created_at).toLocaleString() : ""
       })),
       notices: notices.map((notice) => ({
         id: notice.id,
@@ -353,6 +365,29 @@
     }, { onConflict: "assignment_id,student_id" }).select().single();
     if (error) throw error;
     return data;
+  }
+
+  async function createEvent(event) {
+    const user = await requireSession();
+    const audience = ({Everyone:"all",Staff:"staff",Students:"students",Parents:"parents"})[event?.audience] || "all";
+    const { data, error } = await client.from("mis_school_events").insert({
+      school_id: SCHOOL_ID,
+      created_by: user.id,
+      title: String(event?.title || "").trim(),
+      details: event?.details || null,
+      event_date: event?.date,
+      start_time: event?.time || null,
+      audience,
+      published: true
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function deleteEvent(id) {
+    await requireSession();
+    const { error } = await client.from("mis_school_events").delete().eq("school_id", SCHOOL_ID).eq("id", id);
+    if (error) throw error;
   }
 
   async function createNotice(notice) {
@@ -673,6 +708,8 @@
     saveLesson,
     saveAssignment,
     saveSubmission,
+    createEvent,
+    deleteEvent,
     createNotice,
     deleteNotice,
     resetAccountPassword,
