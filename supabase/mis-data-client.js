@@ -274,7 +274,7 @@
         status: entry.status || "Recorded",
         level: Number(entry.level) || 1,
         points: Number(entry.points)
-      }).eq("id", entry.cloudId).select().single();
+      }).eq("school_id", SCHOOL_ID).eq("id", entry.cloudId).select().single();
     if (error) throw error;
     return data;
   }
