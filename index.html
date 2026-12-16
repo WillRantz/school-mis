@@ -1440,7 +1440,7 @@ setInterval(()=>{
 // Cloud-backed account creation replaces the prototype's browser-only password storage.
 renderUsers = function(){
   $("content").innerHTML = pageHead("Users & roles","Create and manage secure school accounts.",'<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>') +
-    '<div class="notice" style="margin-bottom:16px">Accounts are loaded from Supabase. Teacher, student and parent accounts can be created here. Administrator and Staff account changes remain restricted.</div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody id="cloudAccountRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="panel-body"><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user's password</button></div></div>';
+    '<div class="notice" style="margin-bottom:16px">Accounts are loaded from Supabase. Teacher, student and parent accounts can be created here. Administrator and Staff account changes remain restricted.</div><div class="panel" style="margin-bottom:16px"><div class="panel-body"><h3>Import this browser’s saved school data</h3><p class="muted">This copies classes, students, behaviour, attendance, lessons, assignments and points settings from this browser into the shared Supabase database. It does not copy passwords or user accounts. Run it from the computer that has the school data you want to keep.</p><button class="btn btn-outline" id="migrateCloudDataBtn" onclick="migrateCloudDataFromThisBrowser()">Import saved data to Supabase</button><div id="cloudMigrationResult" class="muted" style="margin-top:10px"></div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody id="cloudAccountRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="panel-body"><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user's password</button></div></div>';
   window.ArbormisCloud.listAccounts().then(accounts=>{
     const target=$("cloudAccountRows");
     if(!target||state.currentPage!=="users")return;
@@ -1477,6 +1477,27 @@ saveUser = async function(){
   }catch(error){showToast(error.message||"Account could not be created.");}
   finally{btn.disabled=false;btn.textContent="Create account";}
 };
+async function migrateCloudDataFromThisBrowser(){
+  if(!confirm("Import the saved school records from this browser into the shared school database? This will add or update matching records. It will not copy passwords."))return;
+  const btn=$("migrateCloudDataBtn"), result=$("cloudMigrationResult");
+  btn.disabled=true;btn.textContent="Importing…";result.textContent="Please keep this page open while the records are checked and imported.";
+  try{
+    const summary=await window.ArbormisCloud.migrateLocalData();
+    await window.ArbormisCloud.loadWorkspace().then(workspace=>{
+      state.classes=(workspace.classes||[]).map(item=>item.name);
+      state.cloudClassIdByName=Object.fromEntries((workspace.classes||[]).map(item=>[item.name,item.id]));
+      state.students=workspace.students||[];state.entries=workspace.entries||[];
+      state.attendance=workspace.attendance||[];state.lessons=workspace.lessons||[];
+      state.assignments=workspace.assignments||[];state.notices=workspace.notices||[];
+      state.levels=workspace.levels?.length?workspace.levels:DEFAULT_LEVELS;
+      state.years=workspace.years?.length?workspace.years:state.years;
+      state.pointReasons=workspace.pointReasons||{positive:[],negative:[]};
+    });
+    result.textContent="Imported "+summary.classes+" classes, "+summary.students+" students, "+summary.behaviour+" behaviour records, "+summary.attendance+" attendance records, "+summary.lessons+" lessons and "+summary.assignments+" assignments. Skipped: "+Object.values(summary.skipped||{}).reduce((sum,n)=>sum+n,0)+".";
+    showToast("School data imported to Supabase.");
+  }catch(error){result.textContent=error.message||"The import could not be completed.";showToast(result.textContent);}
+  finally{btn.disabled=false;btn.textContent="Import saved data to Supabase";}
+}
 async function resetCloudUserPassword(){
   const username=prompt("Enter the account username:");
   if(username)await resetCloudUserPasswordFor(username);
@@ -1536,8 +1557,24 @@ console.log("Supabase client initialised.");
     account.title = String(meta.title || "");
     return account;
   }
+  async function loadCloudWorkspace(){
+    const workspace = await window.ArbormisCloud.loadWorkspace();
+    state.classes = (workspace.classes || []).map(item => item.name);
+    state.cloudClassIdByName = Object.fromEntries((workspace.classes || []).map(item => [item.name, item.id]));
+    state.students = workspace.students || [];
+    state.entries = workspace.entries || [];
+    state.attendance = workspace.attendance || [];
+    state.lessons = (workspace.lessons || []).map(item => ({...item, teacher:item.teacher || ""}));
+    state.assignments = workspace.assignments || [];
+    state.notices = workspace.notices || [];
+    state.levels = Array.isArray(workspace.levels) && workspace.levels.length ? workspace.levels : DEFAULT_LEVELS;
+    state.years = Array.isArray(workspace.years) && workspace.years.length ? workspace.years : state.years;
+    state.pointReasons = workspace.pointReasons || {positive:[],negative:[]};
+    state.cloudSettings = workspace.settings || {};
+  }
   async function finishLogin(user, username){
     const account = await buildAccount(user, username);
+    await loadCloudWorkspace();
     state.currentUser = account;
     loginScreen.classList.add("hidden");
     appScreen.classList.remove("hidden");
