@@ -66,3 +66,22 @@ for name in ("admin-create-account", "admin-list-accounts", "admin-reset-account
     if not re.search(r'lower\(.*?role.*?\).*?admin|toLowerCase\(\).*?admin', source, re.I | re.S):
         raise SystemExit(f"Security contract failed: {name} does not check the administrator role.")
     print(f"Administrator endpoint security contract OK: {name}")
+
+# Login and session-restoration contract: keep the browser on Supabase Auth.
+index_html = (root / "index.html").read_text(encoding="utf-8")
+if '<script src="./supabase/mis-data-client.js"></script>' not in index_html:
+    raise SystemExit("Login contract failed: shared-data adapter is not loaded.")
+if not re.search(r'functions\.invoke\(["\']username-login["\']', index_html):
+    raise SystemExit("Login contract failed: username login does not call the server endpoint.")
+if not re.search(r'auth\.setSession\(', index_html):
+    raise SystemExit("Login contract failed: returned Supabase session is not installed.")
+if not re.search(r'auth\.getSession\(', index_html):
+    raise SystemExit("Login contract failed: persisted Supabase sessions are not restored.")
+if not re.search(r'await\s+loadCloudWorkspace\(\)', index_html):
+    raise SystemExit("Login contract failed: workspace is not loaded before displaying a signed-in app.")
+if not re.search(r'auth\.signOut\(', index_html):
+    raise SystemExit("Login contract failed: sign-out does not terminate the Supabase session.")
+for role in ("admin", "teacher", "student", "parent"):
+    if not re.search(rf"{role}:\s*['\"]{role.title()}['\"]", adapter, re.I):
+        raise SystemExit(f"Role contract failed: {role} role is not mapped in the shared adapter.")
+print("Supabase login, session restoration, sign-out and role contract OK")
