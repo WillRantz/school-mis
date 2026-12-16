@@ -116,18 +116,30 @@ as $$
   or exists (
     select 1
     from public.mis_student_users su
-    where su.student_id = p_student_id and su.user_id = auth.uid()
+    join public.school_members sm
+      on sm.school_id = su.school_id and sm.user_id = su.user_id
+    where su.student_id = p_student_id
+      and su.user_id = auth.uid()
+      and lower(sm.role) = 'student'
   )
   or exists (
     select 1
     from public.mis_parent_students ps
-    where ps.student_id = p_student_id and ps.parent_user_id = auth.uid()
+    join public.school_members sm
+      on sm.school_id = ps.school_id and sm.user_id = ps.parent_user_id
+    where ps.student_id = p_student_id
+      and ps.parent_user_id = auth.uid()
+      and lower(sm.role) = 'parent'
   )
   or exists (
     select 1
     from public.mis_teacher_classes tc
     join public.mis_students s on s.class_id = tc.class_id and s.school_id = tc.school_id
-    where s.id = p_student_id and tc.teacher_user_id = auth.uid()
+    join public.school_members sm
+      on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
+    where s.id = p_student_id
+      and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   );
 $$;
 
@@ -214,3 +226,12 @@ grant select, insert, update, delete on public.mis_classes, public.mis_students,
   public.mis_behaviour_entries to authenticated;
 
 -- Do not grant anon access. Username mappings and service-role credentials remain server-only.
+
+
+-- Restrict helper execution to signed-in school users; policies invoke these as authenticated users.
+revoke all on function public.mis_is_school_member(uuid) from public, anon;
+revoke all on function public.mis_is_school_admin(uuid) from public, anon;
+revoke all on function public.mis_can_view_student(uuid) from public, anon;
+grant execute on function public.mis_is_school_member(uuid) to authenticated;
+grant execute on function public.mis_is_school_admin(uuid) to authenticated;
+grant execute on function public.mis_can_view_student(uuid) to authenticated;
