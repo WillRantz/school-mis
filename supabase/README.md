@@ -127,7 +127,7 @@ Supabase browser client. It exposes `window.ArbormisCloud` with current-session 
 the username is returned by the username-login Edge Function after successful
 authentication.
 
-Static source review has been performed, but a full browser test and live Supabase SQL/RLS test have not yet been completed.
+Static source review has been performed, but a full browser test and live Supabase SQL/RLS test have not yet been completed. The repository CI also runs `scripts/validate-cloud-contract.py`, which checks that every table used by the browser adapter exists, contains the expected fields, has RLS enabled and has policies defined; it also checks that the private username mapping remains server-only and that administrator Edge Functions verify caller identity and role. These are static checks, not substitutes for testing the deployed project.
 
 
 ## Local MIS data migration preparation
