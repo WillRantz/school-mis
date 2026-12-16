@@ -1566,6 +1566,7 @@ console.log("Supabase client initialised.");
     account.username = String(username || account.username || meta.username || user.email || "");
     account.name = String(account.name || meta.full_name || meta.name || username || "School user");
     account.title = String(meta.title || "");
+    if(!["Admin","Teacher","Student","Parent"].includes(account.role))throw new Error("This account role is not enabled in the shared MIS yet. Ask the school administrator to review it.");
     if(account.role==="Student"&&!account.studentId)throw new Error("This student login is not linked to a student record. Ask the school administrator to correct the account.");
     if(account.role==="Parent"&&!(account.studentIds||[]).length)throw new Error("This parent login is not linked to a student record. Ask the school administrator to correct the account.");
     return account;
