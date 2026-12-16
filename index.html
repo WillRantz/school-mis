@@ -1472,7 +1472,8 @@ saveUser = async function(){
   finally{btn.disabled=false;btn.textContent="Create account";}
 };
 async function migrateCloudDataFromThisBrowser(){
-  if(!confirm("Import the saved school records from this browser into the shared school database? This will add or update matching records. It will not copy passwords."))return;
+  const preview="This browser currently contains "+state.students.length+" students, "+state.entries.length+" behaviour records, "+(state.attendance||[]).length+" attendance records, "+(state.lessons||[]).length+" lessons and "+(state.assignments||[]).length+" assignments. Import these records into the shared school database? Matching records will be updated; passwords and browser accounts will not be copied.";
+  if(!confirm(preview))return;
   const btn=$("migrateCloudDataBtn"), result=$("cloudMigrationResult");
   btn.disabled=true;btn.textContent="Importing…";result.textContent="Please keep this page open while the records are checked and imported.";
   try{
