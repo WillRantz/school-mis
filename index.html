@@ -1396,7 +1396,7 @@ function renderPointReasonEditor(){
     </div>`;
   };
   host.innerHTML=`<div class="reason-editor-grid">${card('positive','Positive points','Recognise effort, achievement and contribution','＋')}${card('negative','Negative points','Record behaviour concerns consistently','−')}</div>
-    <div class="reason-editor-footer"><div class="reason-hint"><span>ⓘ</span> Changes are saved for this browser and used in the point-awarding dropdown. Existing records stay unchanged.</div><div class="reason-actions"><button class="btn btn-outline" onclick="resetPointReasons()">Restore defaults</button><button class="btn btn-primary" onclick="savePointReasons()">Save changes</button></div></div>`;
+    <div class="reason-editor-footer"><div class="reason-hint"><span>ⓘ</span> Changes are shared with the school and used in the point-awarding dropdown. Existing records stay unchanged.</div><div class="reason-actions"><button class="btn btn-outline" onclick="resetPointReasons()">Restore defaults</button><button class="btn btn-primary" onclick="savePointReasons()">Save changes</button></div></div>`;
 }
 function addPointReason(type){
   const input=$(type+'ReasonNew');if(!input)return;
@@ -1416,17 +1416,26 @@ function removePointReason(type,index){
   if(draft[type].length<=1)return showToast('Keep at least one reason in each list.');
   draft[type].splice(index,1);renderPointReasonEditor();
 }
-function savePointReasons(){
+async function savePointReasons(){
   const draft=ensurePointReasonDraft();
   if(!draft.positive.length||!draft.negative.length)return showToast('Keep at least one reason in each list.');
   if([...draft.positive,...draft.negative].some(x=>x.length>100))return showToast('Each reason must be 100 characters or fewer.');
-  localStorage.setItem('schoolMISPointReasons',JSON.stringify({positive:draft.positive,negative:draft.negative}));
-  pointReasonDraft=null;showToast('Point reasons saved.');renderSettings();
+  const reasons={positive:draft.positive.slice(),negative:draft.negative.slice()};
+  try{
+    await window.ArbormisCloud.saveSettings({point_reasons:reasons});
+    state.pointReasons=reasons;
+    localStorage.setItem('schoolMISPointReasons',JSON.stringify(reasons));
+    pointReasonDraft=null;showToast('Point reasons saved for the whole school.');renderSettings();
+  }catch(error){showToast(error.message||'Point reasons could not be saved.');}
 }
-function resetPointReasons(){
-  if(!confirm('Restore the original positive and negative point reasons?'))return;
-  localStorage.removeItem('schoolMISPointReasons');pointReasonDraft=null;
-  showToast('Default point reasons restored.');renderSettings();
+async function resetPointReasons(){
+  if(!confirm('Restore the original positive and negative point reasons for the whole school?'))return;
+  const reasons={positive:DEFAULT_POINT_REASONS.positive.slice(),negative:DEFAULT_POINT_REASONS.negative.slice()};
+  try{
+    await window.ArbormisCloud.saveSettings({point_reasons:reasons});
+    state.pointReasons=reasons;localStorage.removeItem('schoolMISPointReasons');pointReasonDraft=null;
+    showToast('Default point reasons restored for the whole school.');renderSettings();
+  }catch(error){showToast(error.message||'Point reasons could not be reset.');}
 }
 const _renderSettingsWithConfigurableReasons=renderSettings;
 renderSettings=function(){
