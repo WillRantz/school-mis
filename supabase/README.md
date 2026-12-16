@@ -95,7 +95,7 @@ supabase functions deploy admin-create-account --no-verify-jwt
 
 JWT verification is disabled at the gateway because the function performs its
 own bearer-token validation. It rejects requests without a valid signed-in admin
-session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. The Users & Roles screen now lists cloud accounts through the admin-list-accounts function. Account removal is not yet implemented.
+session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. The UI resolves selected legacy student IDs and class names to their Supabase record IDs before creating links. The Users & Roles screen now lists cloud accounts through the admin-list-accounts function and supports administrator-assisted password resets through admin-reset-account. Account removal is not yet implemented.
 
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
@@ -148,9 +148,9 @@ This operation is not exposed as a button and is not called automatically yet. T
 
 ## Current integration status and known gaps
 
-The shared-data adapter and one-time migration routine are preparation only. The sign-in form now uses Supabase Auth, and account creation/password resets use server-side functions. The students, behaviour, attendance/learning screens, and most other MIS features still operate on browser-local state. Do not treat the presence of the adapter as evidence that records are syncing between computers.
+The sign-in form now uses Supabase Auth and loads the role-scoped shared workspace after login. The administrator can import the current browser's saved core records. Class and student changes, behaviour entries, attendance, lesson and assignment creation, assignment completion, and point-reason settings now write to Supabase. Other prototype features and some edit/delete workflows still use browser-local state. Do not treat the whole MIS as fully cloud-synchronised yet.
 
-Before treating the website as a shared cloud MIS, the remaining implementation must load role-scoped cloud data into the existing screen model, write every supported change to Supabase, finish cloud account listing/removal and Staff/Admin account handling, and test each role against real RLS policies. The current migration routine imports core classes, students, behaviour (including level, staff display name and status), attendance, lessons, assignments, points levels, year groups and configurable point reasons; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events and audit history). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
+Before treating the website as a production shared cloud MIS, the remaining implementation must finish all edit/delete workflows, cloud sync for the remaining prototype features, cloud account removal and Staff/Admin account handling, and test each role against real RLS policies. The current branch has not been tested against the live Supabase project. The current migration routine imports core classes, students, behaviour (including level, staff display name and status), attendance, lessons, assignments, points levels, year groups and configurable point reasons; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events and audit history). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
 
 The account-provisioning function currently supports teacher, student and parent accounts. The old prototype also has a separate Staff role and Admin role; neither should be silently converted or created through the teacher/student/parent endpoint. A role mapping and secure administrator account workflow must be completed before those account types are migrated.
 
@@ -182,3 +182,15 @@ supabase functions deploy admin-list-accounts --no-verify-jwt
 ```
 
 The Users & Roles screen uses this function to display cloud accounts. Account removal remains disabled until a safe deletion workflow is added.
+
+
+## Core shared-data screen integration
+
+After a successful Supabase login, the website loads the rows visible to the signed-in role through RLS. Administrators can import this browser's saved core records from Users & Roles. The class, student, behaviour, attendance, lesson and assignment create/update paths, assignment completion, and point-reason settings now use the shared tables. The adapter deliberately does not claim that every prototype feature is synchronised: edit/delete paths and additional modules such as pastoral records, detentions, cover, calendar and private messaging still need their own implementation and testing.
+
+The `admin-reset-account` function is now present in the repository and configured with `verify_jwt = false`. Deploy it along with the account-listing function:
+
+```sh
+supabase functions deploy admin-reset-account --no-verify-jwt
+supabase functions deploy admin-list-accounts --no-verify-jwt
+```
