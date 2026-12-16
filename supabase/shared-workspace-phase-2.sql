@@ -51,6 +51,19 @@ create table if not exists public.mis_assignment_submissions (
   unique (assignment_id, student_id)
 );
 
+create table if not exists public.mis_school_events (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  created_by uuid references auth.users(id) on delete set null,
+  title text not null,
+  details text,
+  event_date date not null,
+  start_time time,
+  audience text not null default 'all' check (audience in ('all','staff','students','parents')),
+  published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.mis_school_notices (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools(id) on delete cascade,
@@ -66,6 +79,7 @@ create index if not exists mis_attendance_school_date_idx on public.mis_attendan
 create index if not exists mis_lessons_class_date_idx on public.mis_lessons(class_id, lesson_date desc);
 create index if not exists mis_assignments_class_due_idx on public.mis_assignments(class_id, due_date);
 create index if not exists mis_assignments_student_due_idx on public.mis_assignments(student_id, due_date);
+create index if not exists mis_events_school_date_idx on public.mis_school_events(school_id, event_date);
 create index if not exists mis_notices_school_created_idx on public.mis_school_notices(school_id, created_at desc);
 
 alter table public.mis_school_notices
@@ -152,6 +166,7 @@ alter table public.mis_attendance enable row level security;
 alter table public.mis_lessons enable row level security;
 alter table public.mis_assignments enable row level security;
 alter table public.mis_assignment_submissions enable row level security;
+alter table public.mis_school_events enable row level security;
 alter table public.mis_school_notices enable row level security;
 
 drop policy if exists mis_attendance_select on public.mis_attendance;
@@ -347,6 +362,64 @@ with check (
   )
 );
 
+drop policy if exists mis_events_select on public.mis_school_events;
+create policy mis_events_select on public.mis_school_events for select to authenticated
+using (
+  public.mis_is_school_admin(school_id)
+  or (
+    published = true
+    and public.mis_is_school_member(school_id)
+    and (
+      audience = 'all'
+      or (audience = 'staff' and exists (
+        select 1 from public.school_members sm
+        where sm.school_id = mis_school_events.school_id and sm.user_id = auth.uid()
+          and lower(sm.role) in ('admin','teacher')
+      ))
+      or (audience = 'students' and exists (
+        select 1 from public.school_members sm
+        where sm.school_id = mis_school_events.school_id and sm.user_id = auth.uid()
+          and lower(sm.role) = 'student'
+      ))
+      or (audience = 'parents' and exists (
+        select 1 from public.school_members sm
+        where sm.school_id = mis_school_events.school_id and sm.user_id = auth.uid()
+          and lower(sm.role) = 'parent'
+      ))
+    )
+  )
+);
+
+drop policy if exists mis_events_admin_write on public.mis_school_events;
+create policy mis_events_admin_write on public.mis_school_events for all to authenticated
+using (
+  public.mis_is_school_admin(school_id)
+  or (
+    created_by = auth.uid()
+    and exists (
+      select 1 from public.school_members sm
+      where sm.school_id = mis_school_events.school_id
+        and sm.user_id = auth.uid()
+        and lower(sm.role) = 'teacher'
+    )
+  )
+)
+with check (
+  (
+    public.mis_is_school_admin(school_id)
+    or (
+      created_by = auth.uid()
+      and exists (
+        select 1 from public.school_members sm
+        where sm.school_id = mis_school_events.school_id
+          and sm.user_id = auth.uid()
+          and lower(sm.role) = 'teacher'
+      )
+    )
+  )
+  and (created_by is null or created_by = auth.uid() or public.mis_is_school_admin(school_id))
+);
+
 drop policy if exists mis_notices_select on public.mis_school_notices;
 create policy mis_notices_select on public.mis_school_notices for select to authenticated
 using (
@@ -406,7 +479,7 @@ with check (
 );
 
 grant select, insert, update, delete on public.mis_attendance, public.mis_lessons,
-  public.mis_assignments, public.mis_assignment_submissions, public.mis_school_notices
+  public.mis_assignments, public.mis_assignment_submissions, public.mis_school_events, public.mis_school_notices
 to authenticated;
 
 revoke all on function public.mis_can_access_class(uuid) from public, anon;
