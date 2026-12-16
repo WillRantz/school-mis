@@ -61,7 +61,8 @@ create table if not exists public.mis_school_events (
   start_time time,
   audience text not null default 'all' check (audience in ('all','staff','students','parents')),
   published boolean not null default true,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  legacy_id text
 );
 
 create table if not exists public.mis_school_notices (
@@ -79,6 +80,9 @@ create index if not exists mis_attendance_school_date_idx on public.mis_attendan
 create index if not exists mis_lessons_class_date_idx on public.mis_lessons(class_id, lesson_date desc);
 create index if not exists mis_assignments_class_due_idx on public.mis_assignments(class_id, due_date);
 create index if not exists mis_assignments_student_due_idx on public.mis_assignments(student_id, due_date);
+alter table public.mis_school_events add column if not exists legacy_id text;
+create unique index if not exists mis_events_school_legacy_id_uidx
+  on public.mis_school_events(school_id, legacy_id);
 create index if not exists mis_events_school_date_idx on public.mis_school_events(school_id, event_date);
 create index if not exists mis_notices_school_created_idx on public.mis_school_notices(school_id, created_at desc);
 
