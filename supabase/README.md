@@ -63,3 +63,15 @@ Auth verifies the password. Keep Supabase Auth rate limits enabled.
 Do not deploy this as a replacement until the website login integration and
 account migration are ready. Existing teacher, student, and parent demo accounts
 are not automatically converted into Supabase Auth accounts by this function.
+
+
+## Phase 2: attendance, learning and notices
+
+After the first migration has been applied and verified, run
+`shared-workspace-phase-2.sql` in the SQL Editor. This adds shared attendance,
+lessons, assignments, student submissions and school notices with row-level
+security. It is also additive and does not change the live website.
+
+The website has not yet been switched to these tables. Do not import real pupil
+records until the front-end sync and role-account migration are completed and
+tested.
