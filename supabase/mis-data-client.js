@@ -186,6 +186,172 @@
     return data || [];
   }
 
+  async function migrateLocalData() {
+    await requireSession();
+    const user = (await client.auth.getUser()).data.user;
+    if (!user) throw new Error("Please sign in again.");
+
+    const { data: membership, error: membershipError } = await client
+      .from("school_members").select("role")
+      .eq("school_id", SCHOOL_ID).eq("user_id", user.id).maybeSingle();
+    if (membershipError || String(membership?.role || "").toLowerCase() !== "admin") {
+      throw new Error("Only a school administrator can migrate the browser's saved data.");
+    }
+
+    const rawText = localStorage.getItem("schoolMISPrototype");
+    if (!rawText) throw new Error("No saved MIS data was found in this browser.");
+    let raw;
+    try { raw = JSON.parse(rawText); }
+    catch { throw new Error("The saved browser data could not be read."); }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new Error("The saved browser data has an unexpected format.");
+    }
+
+    const localStudents = Array.isArray(raw.students) ? raw.students : [];
+    const localClasses = Array.isArray(raw.classes) ? raw.classes : [];
+    const localEntries = Array.isArray(raw.entries) ? raw.entries : [];
+    const localAttendance = Array.isArray(raw.attendance) ? raw.attendance : [];
+    const localLessons = Array.isArray(raw.lessons) ? raw.lessons : [];
+    const localAssignments = Array.isArray(raw.assignments) ? raw.assignments : [];
+    const classNames = [...new Set([
+      ...localClasses,
+      ...localStudents.map((student) => student.className).filter(Boolean),
+      ...localLessons.map((lesson) => lesson.className).filter(Boolean),
+      ...localAssignments.map((assignment) => assignment.className).filter(Boolean)
+    ].map((name) => String(name).trim()).filter(Boolean))];
+
+    if (classNames.length) {
+      const classRows = classNames.map((name) => ({
+        school_id: SCHOOL_ID,
+        name,
+        year_group: localStudents.find((student) => student.className === name)?.year || null
+      }));
+      const { error } = await client.from("mis_classes")
+        .upsert(classRows, { onConflict: "school_id,name" });
+      if (error) throw new Error("Could not migrate classes: " + error.message);
+    }
+
+    const cloudClasses = await rows("mis_classes");
+    const classIdByName = new Map(cloudClasses.map((item) => [item.name, item.id]));
+    const studentRows = localStudents.filter((student) => student?.id).map((student) => ({
+      school_id: SCHOOL_ID,
+      local_student_id: String(student.id),
+      first_name: String(student.first || "Unknown"),
+      last_name: String(student.last || "Student"),
+      year_group: student.year || null,
+      class_id: classIdByName.get(String(student.className || "")) || null,
+      house: student.house || null,
+      status: ["Active", "Suspended", "Expelled", "Archived"].includes(student.status) ? student.status : "Active"
+    }));
+
+    if (studentRows.length) {
+      const { error } = await client.from("mis_students")
+        .upsert(studentRows, { onConflict: "school_id,local_student_id" });
+      if (error) throw new Error("Could not migrate students: " + error.message);
+    }
+
+    const cloudStudents = await rows("mis_students");
+    const studentIdByLocalId = new Map(cloudStudents.map((item) => [item.local_student_id, item.id]));
+    const behaviourRows = localEntries.filter((entry) => studentIdByLocalId.has(String(entry.studentId))).map((entry, index) => ({
+      school_id: SCHOOL_ID,
+      legacy_id: String(entry.id ?? ("legacy-entry-" + index)),
+      student_id: studentIdByLocalId.get(String(entry.studentId)),
+      entry_type: entry.type === "negative" ? "negative" : "positive",
+      points: Number.isFinite(Number(entry.points)) ? Number(entry.points) : 0,
+      reason: String(entry.reason || "Legacy entry"),
+      notes: entry.note || entry.notes || null,
+      occurred_on: entry.date || new Date().toISOString().slice(0, 10),
+      staff_user_id: null
+    }));
+
+    if (behaviourRows.length) {
+      const { error } = await client.from("mis_behaviour_entries")
+        .upsert(behaviourRows, { onConflict: "school_id,legacy_id" });
+      if (error) throw new Error("Could not migrate behaviour records: " + error.message);
+    }
+
+    const attendanceRows = localAttendance.filter((record) =>
+      studentIdByLocalId.has(String(record.studentId)) &&
+      ["Present", "Absent", "Late", "Authorised absence", "Unauthorised absence"].includes(record.status)
+    ).map((record) => ({
+      school_id: SCHOOL_ID,
+      student_id: studentIdByLocalId.get(String(record.studentId)),
+      attendance_date: record.date || new Date().toISOString().slice(0, 10),
+      session: record.session || "Day",
+      status: record.status,
+      note: record.comment || record.note || null,
+      minutes_late: record.minutesLate == null ? null : Math.max(0, Number(record.minutesLate) || 0),
+      marked_by: null
+    }));
+
+    if (attendanceRows.length) {
+      const { error } = await client.from("mis_attendance")
+        .upsert(attendanceRows, { onConflict: "student_id,attendance_date,session" });
+      if (error) throw new Error("Could not migrate attendance: " + error.message);
+    }
+
+    const lessonRows = localLessons.filter((lesson) => classIdByName.has(String(lesson.className || ""))).map((lesson, index) => ({
+      school_id: SCHOOL_ID,
+      legacy_id: String(lesson.id ?? ("legacy-lesson-" + index)),
+      class_id: classIdByName.get(String(lesson.className)),
+      teacher_user_id: null,
+      title: String(lesson.title || "Lesson"),
+      subject: lesson.subject || null,
+      lesson_date: lesson.date || new Date().toISOString().slice(0, 10),
+      details: lesson.details || null
+    }));
+
+    if (lessonRows.length) {
+      const { error } = await client.from("mis_lessons")
+        .upsert(lessonRows, { onConflict: "school_id,legacy_id" });
+      if (error) throw new Error("Could not migrate lessons: " + error.message);
+    }
+
+    const assignmentRows = localAssignments.map((assignment, index) => {
+      const linkedStudent = assignment.studentId
+        ? studentIdByLocalId.get(String(assignment.studentId))
+        : null;
+      const linkedClass = !linkedStudent && assignment.className
+        ? classIdByName.get(String(assignment.className))
+        : null;
+      if (!linkedStudent && !linkedClass) return null;
+      return {
+        school_id: SCHOOL_ID,
+        legacy_id: String(assignment.id ?? ("legacy-assignment-" + index)),
+        class_id: linkedClass || null,
+        student_id: linkedStudent || null,
+        created_by: null,
+        title: String(assignment.title || "Assignment"),
+        subject: assignment.subject || null,
+        due_date: assignment.dueDate || null,
+        details: assignment.comment || assignment.details || null,
+        completed: Boolean(assignment.completed)
+      };
+    }).filter(Boolean);
+
+    if (assignmentRows.length) {
+      const { error } = await client.from("mis_assignments")
+        .upsert(assignmentRows, { onConflict: "school_id,legacy_id" });
+      if (error) throw new Error("Could not migrate assignments: " + error.message);
+    }
+
+    const { error: settingsError } = await client.from("mis_school_settings").upsert([
+      { school_id: SCHOOL_ID, setting_key: "points_levels", setting_value: raw.levels || {}, updated_by: user.id },
+      { school_id: SCHOOL_ID, setting_key: "year_groups", setting_value: raw.years || [], updated_by: user.id }
+    ], { onConflict: "school_id,setting_key" });
+    if (settingsError) throw new Error("Could not migrate school settings: " + settingsError.message);
+
+    return {
+      classes: classNames.length,
+      students: studentRows.length,
+      behaviour: behaviourRows.length,
+      attendance: attendanceRows.length,
+      lessons: lessonRows.length,
+      assignments: assignmentRows.length,
+      note: "Local account records and passwords were not migrated."
+    };
+  }
+
   async function createAccount(details) {
     await requireSession();
     const payload = {
@@ -220,6 +386,7 @@
     addBehaviour,
     saveAttendance,
     saveSettings,
+    migrateLocalData,
     createAccount
   });
 })();
