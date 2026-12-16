@@ -1288,7 +1288,7 @@ const DEFAULT_POINT_REASONS = {
 };
 function getPointReasons(){
   try{
-    const saved=JSON.parse(localStorage.getItem("schoolMISPointReasons")||"null");
+    const saved=state.currentUser&&state.pointReasons?state.pointReasons:JSON.parse(localStorage.getItem("schoolMISPointReasons")||"null");
     return {
       positive:Array.isArray(saved?.positive)&&saved.positive.length?saved.positive:DEFAULT_POINT_REASONS.positive.slice(),
       negative:Array.isArray(saved?.negative)&&saved.negative.length?saved.negative:DEFAULT_POINT_REASONS.negative.slice()
@@ -1297,20 +1297,18 @@ function getPointReasons(){
     return {positive:DEFAULT_POINT_REASONS.positive.slice(),negative:DEFAULT_POINT_REASONS.negative.slice()};
   }
 }
-function savePointReasons(){
+async function savePointReasons(){
   const positive=[...new Set($("positiveReasons").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
   const negative=[...new Set($("negativeReasons").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
   if(!positive.length||!negative.length)return showToast("Add at least one reason for both positive and negative points.");
   if([...positive,...negative].some(x=>x.length>100))return showToast("Each reason must be 100 characters or fewer.");
-  localStorage.setItem("schoolMISPointReasons",JSON.stringify({positive,negative}));
-  showToast("Point reasons saved. They will appear when recording new points.");
-  renderSettings();
+  try{const reasons={positive,negative};await window.ArbormisCloud.saveSettings({point_reasons:reasons});state.pointReasons=reasons;showToast("Point reasons saved to the shared school database.");renderSettings();}
+  catch(error){showToast(error.message||"Point reasons could not be saved.");}
 }
-function resetPointReasons(){
+async function resetPointReasons(){
   if(!confirm("Reset positive and negative point reasons to the original defaults?"))return;
-  localStorage.removeItem("schoolMISPointReasons");
-  showToast("Default point reasons restored.");
-  renderSettings();
+  try{const reasons={positive:DEFAULT_POINT_REASONS.positive.slice(),negative:DEFAULT_POINT_REASONS.negative.slice()};await window.ArbormisCloud.saveSettings({point_reasons:reasons});state.pointReasons=reasons;localStorage.removeItem("schoolMISPointReasons");showToast("Default point reasons restored for the whole school.");renderSettings();}
+  catch(error){showToast(error.message||"Point reasons could not be reset.");}
 }
 const _renderAwardWithConfigurableReasons=renderAward;
 renderAward=function(){
