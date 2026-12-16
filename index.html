@@ -309,7 +309,7 @@ function renderLearning(){
  html+='<div class="panel"><div class="panel-head"><h3>Assignments</h3><span class="muted">'+rows.length+' items</span></div><div class="table-wrap"><table><thead><tr><th>Assignment</th><th>'+(parentView?"Student":staffRole()?"Class / student":"Class")+'</th><th>Due date</th><th>Comment</th><th>Status</th>'+(studentView?'<th>Action</th>':"")+'</tr></thead><tbody>'+rows.map(({assignment,child})=>{
    const completed=child?assignmentCompletedForStudent(assignment,child.id):false;
    const status=staffRole()?assignmentProgressLabel(assignment):completed?"Completed":"Not completed";
-   const classOrChild=parentView?child.first+" "+child.last:assignment.className||(assignment.studentId?student(assignment.studentId).first+" "+student(assignment.studentId).last:"—");
+   const classOrChild=parentView?child.first+" "+child.last:staffRole()&&assignment.studentId?student(assignment.studentId).first+" "+student(assignment.studentId).last:assignment.className||(assignment.studentId?student(assignment.studentId).first+" "+student(assignment.studentId).last:"—");
    const action=studentView&&!completed&&assignment.cloudId?"<td><button class=\"btn btn-sm btn-green\" onclick=\"markAssignmentComplete('"+esc(assignment.cloudId)+"')\">Mark complete</button></td>":studentView?"<td>—</td>":"";
    return "<tr><td><strong>"+esc(assignment.title)+"</strong></td><td>"+esc(classOrChild)+"</td><td>"+esc(assignment.dueDate||"—")+"</td><td>"+esc(assignment.comment||"—")+"</td><td><span class=\"pill "+(status==="Completed"?"pill-positive":status==="Not completed"?"pill-amber":"pill-blue")+"\">"+esc(status)+"</span></td>"+action+"</tr>";
  }).join("")+'</tbody></table></div></div>';
