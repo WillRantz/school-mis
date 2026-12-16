@@ -15,6 +15,7 @@ This folder contains the first additive database migration for the Arbor MIS.
 3. Paste the contents of `shared-data-foundation.sql`.
 4. Run it.
 5. If it reports an error, stop and send the exact error text. Do not repeatedly rerun modified SQL.
+6. Once it succeeds, run `verify-shared-data-foundation.sql` and check that all six tables show `rls_enabled = true`.
 
 ## Tables created
 - `mis_classes`
