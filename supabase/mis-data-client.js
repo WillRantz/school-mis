@@ -28,6 +28,60 @@
     return data || [];
   }
 
+  function displayRole(role) {
+    return ({ admin: "Admin", teacher: "Teacher", staff: "Staff", student: "Student", parent: "Parent" })[String(role || "").toLowerCase()] || "User";
+  }
+
+  async function getCurrentUser() {
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError || !userData.user) return null;
+    const authUser = userData.user;
+    const { data: membership, error: memberError } = await client
+      .from("school_members")
+      .select("school_id, role")
+      .eq("school_id", SCHOOL_ID)
+      .eq("user_id", authUser.id)
+      .maybeSingle();
+    if (memberError) throw memberError;
+    if (!membership) {
+      await client.auth.signOut();
+      throw new Error("This account is not linked to this school.");
+    }
+
+    const emailName = String(authUser.email || "").split("@")[0].split(".")[0];
+    const username = String(authUser.user_metadata?.username || emailName || "");
+    const account = {
+      id: authUser.id,
+      username,
+      name: String(authUser.user_metadata?.full_name || username || "School user"),
+      role: displayRole(membership.role),
+      schoolId: membership.school_id,
+      studentId: null,
+      studentIds: [],
+      classIds: []
+    };
+
+    if (account.role === "Student") {
+      const { data, error } = await client.from("mis_student_users")
+        .select("student_id, mis_students(local_student_id)")
+        .eq("user_id", authUser.id);
+      if (error) throw error;
+      account.studentId = data?.[0]?.mis_students?.local_student_id || null;
+    } else if (account.role === "Parent") {
+      const { data, error } = await client.from("mis_parent_students")
+        .select("student_id, mis_students(local_student_id)")
+        .eq("parent_user_id", authUser.id);
+      if (error) throw error;
+      account.studentIds = (data || []).map((row) => row.mis_students?.local_student_id).filter(Boolean);
+      account.studentId = account.studentIds[0] || null;
+    } else if (account.role === "Teacher") {
+      const { data, error } = await client.from("mis_teacher_classes").select("class_id").eq("teacher_user_id", authUser.id);
+      if (error) throw error;
+      account.classIds = (data || []).map((row) => row.class_id);
+    }
+    return account;
+  }
+
   async function signIn(username, password) {
     const { data, error } = await client.functions.invoke("username-login", {
       body: { username: String(username || "").trim(), password: String(password || "") }
@@ -40,30 +94,10 @@
       refresh_token: data.refresh_token
     });
     if (sessionError) throw sessionError;
-
-    const { data: userData, error: userError } = await client.auth.getUser();
-    if (userError || !userData.user) throw new Error("Could not verify the signed-in account.");
-
-    const { data: membership, error: memberError } = await client
-      .from("school_members")
-      .select("school_id, role")
-      .eq("school_id", SCHOOL_ID)
-      .eq("user_id", userData.user.id)
-      .maybeSingle();
-    if (memberError || !membership) {
-      await client.auth.signOut();
-      throw new Error("This account is not linked to this school.");
-    }
-
-    // The private username mapping table is never queried from the browser.
-    const metadataName = userData.user.user_metadata?.full_name || "";
-    return {
-      id: userData.user.id,
-      username: String(data.username || ""),
-      name: metadataName,
-      role: ({ admin: "Admin", teacher: "Teacher", staff: "Staff", student: "Student", parent: "Parent" })[String(membership.role).toLowerCase()] || "User",
-      schoolId: membership.school_id
-    };
+    const account = await getCurrentUser();
+    if (!account) throw new Error("Could not verify the signed-in account.");
+    account.username = String(data.username || account.username);
+    return account;
   }
 
   async function loadWorkspace() {
@@ -400,6 +434,7 @@
   window.ArbormisCloud = Object.freeze({
     schoolId: SCHOOL_ID,
     signIn,
+    getCurrentUser,
     signOut,
     loadWorkspace,
     addBehaviour,
