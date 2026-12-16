@@ -1567,6 +1567,8 @@ console.log("Supabase client initialised.");
     account.username = String(username || account.username || meta.username || user.email || "");
     account.name = String(account.name || meta.full_name || meta.name || username || "School user");
     account.title = String(meta.title || "");
+    if(account.role==="Student"&&!account.studentId)throw new Error("This student login is not linked to a student record. Ask the school administrator to correct the account.");
+    if(account.role==="Parent"&&!(account.studentIds||[]).length)throw new Error("This parent login is not linked to a student record. Ask the school administrator to correct the account.");
     return account;
   }
   const originalRenderStudents = renderStudents;
@@ -1599,6 +1601,13 @@ console.log("Supabase client initialised.");
   async function finishLogin(user, username){
     const account = await buildAccount(user, username);
     await loadCloudWorkspace();
+    if(account.role==="Student"){
+      const linkedStudent=state.students.find(studentRecord=>studentRecord.id===account.studentId);
+      if(!linkedStudent||["Suspended","Expelled"].includes(linkedStudent.status)){
+        await supabaseClient.auth.signOut();
+        throw new Error("This student account is suspended or unavailable. Please contact the school office.");
+      }
+    }
     state.currentUser = account;
     loginScreen.classList.add("hidden");
     appScreen.classList.remove("hidden");
