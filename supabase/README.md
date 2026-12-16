@@ -144,7 +144,7 @@ parent accounts.
 
 The browser adapter now includes an admin-only `migrateLocalData()` operation.
 It reads the current browser's `schoolMISPrototype` data and repeatably upserts
-classes, students, behaviour history, attendance, lessons, assignments, points
+classes, students, behaviour history (including level, staff display name and status), attendance, lessons, assignments, points
 levels, year groups and configurable positive/negative point reasons. It deliberately ignores the local `accounts` array and
 does not copy passwords. Legacy record IDs are used to avoid duplicate
 behaviour, lesson and assignment rows on repeat imports.
