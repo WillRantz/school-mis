@@ -143,11 +143,7 @@ levels, year groups and configurable positive/negative point reasons. It deliber
 does not copy passwords. Legacy record IDs are used to avoid duplicate
 behaviour, lesson and assignment rows on repeat imports. The operation reports counts of records it skips because they have no matching student or class target, and stops if duplicate local student IDs are detected.
 
-This operation is not exposed as a button and is not called automatically yet.
-The login screen and all existing page actions still use the local demo account
-system. It must only be enabled after the Supabase login is connected and the
-admin, teacher, student and parent views have been tested. The migration is
-designed to run while signed in as the school's Supabase admin.
+This operation is not exposed as a button and is not called automatically yet. The login screen now uses Supabase Auth, but existing data pages still use browser-local state. The migration must only be enabled after role-scoped cloud loading and writing have been tested for admin, teacher, student and parent accounts. It is designed to run while signed in as the school's Supabase admin.
 
 
 ## Current integration status and known gaps
@@ -172,4 +168,4 @@ Deploy it with:
 supabase functions deploy admin-reset-account --no-verify-jwt
 ```
 
-The function performs its own authentication and school-role checks. It is not yet connected to the Users & Roles screen. Username-only accounts still have no email recovery address.
+The function performs its own authentication and school-role checks. The Users & Roles screen now invokes it for administrator-assisted resets. Username-only accounts still have no email recovery address.
