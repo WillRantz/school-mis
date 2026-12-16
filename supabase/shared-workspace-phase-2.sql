@@ -124,7 +124,9 @@ using (
   or exists (
     select 1 from public.mis_students s
     join public.mis_teacher_classes tc on tc.class_id = s.class_id and tc.school_id = s.school_id
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where s.id = mis_attendance.student_id and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   )
 )
 with check (
@@ -150,7 +152,9 @@ using (
   public.mis_is_school_admin(school_id)
   or exists (
     select 1 from public.mis_teacher_classes tc
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where tc.class_id = mis_lessons.class_id and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   )
 )
 with check (
@@ -174,7 +178,9 @@ using (
   public.mis_is_school_admin(school_id)
   or (class_id is not null and exists (
     select 1 from public.mis_teacher_classes tc
+    join public.school_members sm on sm.school_id = tc.school_id and sm.user_id = tc.teacher_user_id
     where tc.class_id = mis_assignments.class_id and tc.teacher_user_id = auth.uid()
+      and lower(sm.role) = 'teacher'
   ))
 )
 with check (
@@ -207,10 +213,19 @@ using (
 )
 with check (
   exists (
-    select 1 from public.mis_student_users su
+    select 1
+    from public.mis_student_users su
     join public.school_members sm on sm.school_id = su.school_id and sm.user_id = su.user_id
+    join public.mis_assignments a on a.id = mis_assignment_submissions.assignment_id
+    join public.mis_students st on st.id = mis_assignment_submissions.student_id
     where su.student_id = mis_assignment_submissions.student_id
-      and su.user_id = auth.uid() and lower(sm.role) = 'student'
+      and su.user_id = auth.uid()
+      and lower(sm.role) = 'student'
+      and a.school_id = su.school_id
+      and (
+        a.student_id = st.id
+        or (a.class_id is not null and a.class_id = st.class_id)
+      )
   )
 );
 
