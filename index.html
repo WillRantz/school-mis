@@ -1565,11 +1565,14 @@ async function resetCloudUserPassword(){
   if(username)await resetCloudUserPasswordFor(username);
 }
 async function resetCloudUserPasswordFor(username){
-  const password=prompt("Enter a new password (at least 10 characters):");
-  if(!password)return;
-  if(password.length<10){showToast("Password must be at least 10 characters.");return;}
-  try{await window.ArbormisCloud.resetAccountPassword(username,password);showToast("Password reset successfully.");}
-  catch(error){showToast(error.message||"Password could not be reset.");}
+  openModal("Reset password for "+esc(username),'<div class="field"><label for="cloudResetPassword">New password (10–128 characters)</label><input id="cloudResetPassword" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></div>','<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="cloudResetPasswordBtn" onclick="submitCloudPasswordReset(\''+esc(username)+'\')">Reset password</button>');
+}
+async function submitCloudPasswordReset(username){
+  const password=$("cloudResetPassword")?.value||"";
+  if(password.length<10||password.length>128)return showToast("Password must be between 10 and 128 characters.");
+  const button=$("cloudResetPasswordBtn");if(button){button.disabled=true;button.textContent="Resetting…";}
+  try{await window.ArbormisCloud.resetAccountPassword(username,password);closeModal();showToast("Password reset successfully.");}
+  catch(error){showToast(error.message||"Password could not be reset.");if(button){button.disabled=false;button.textContent="Reset password";}}
 }
 
 const SUPABASE_URL = "https://uxmutidvfvrubzbmidnf.supabase.co";
