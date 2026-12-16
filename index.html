@@ -55,6 +55,18 @@
   </form>
 </div>
 
+<div id="passwordRecoveryScreen" class="login-wrap hidden">
+  <form id="passwordRecoveryForm" class="login-card">
+    <div class="brandmark">✦</div>
+    <h1>Set a new password</h1>
+    <p class="muted" style="margin:0 0 23px;font-size:13px">Choose a new password for your Arbor MIS account.</p>
+    <div class="field"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="10" required placeholder="At least 10 characters"></div>
+    <div class="field"><label for="confirmNewPassword">Confirm new password</label><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="10" required placeholder="Enter the password again"></div>
+    <button class="btn btn-primary full" type="submit">Save new password</button>
+    <div id="passwordRecoveryError" class="muted" style="color:#c53b45;font-size:12px;margin-top:10px" role="status" aria-live="polite"></div>
+  </form>
+</div>
+
 <div id="app" class="app hidden">
 <aside id="sidebar" class="sidebar">
   <div class="side-brand"><div class="side-icon">✦</div><div>Arbor MIS<div style="font-size:10px;font-weight:500;color:#9eafca;margin-top:3px">BEHAVIOUR & POINTS</div></div></div>
@@ -1572,6 +1584,52 @@ console.log("Supabase client initialised.");
     document.getElementById("password").value = "";
     showSignedOut("");
   }, true);
+
+  // Supabase emits PASSWORD_RECOVERY after a valid recovery link is opened.
+  const recoveryScreen = document.getElementById("passwordRecoveryScreen");
+  const recoveryForm = document.getElementById("passwordRecoveryForm");
+  const recoveryError = document.getElementById("passwordRecoveryError");
+  recoveryForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    recoveryError.textContent = "";
+    const newPassword = document.getElementById("newPassword").value;
+    const confirmPassword = document.getElementById("confirmNewPassword").value;
+    if (newPassword.length < 10) {
+      recoveryError.textContent = "Your password must be at least 10 characters long.";
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      recoveryError.textContent = "The passwords do not match.";
+      return;
+    }
+    const saveButton = recoveryForm.querySelector('button[type="submit"]');
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving…";
+    try {
+      const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      await supabaseClient.auth.signOut();
+      recoveryScreen.classList.add("hidden");
+      loginScreen.classList.remove("hidden");
+      recoveryForm.reset();
+      errorBox.textContent = "Your password has been updated. Sign in with your username and new password.";
+    } catch (error) {
+      recoveryError.textContent = error.message || "Your password could not be updated. Request a new recovery email and try again.";
+    } finally {
+      saveButton.disabled = false;
+      saveButton.textContent = "Save new password";
+    }
+  });
+
+  supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      loginScreen.classList.add("hidden");
+      appScreen.classList.add("hidden");
+      recoveryScreen.classList.remove("hidden");
+      recoveryError.textContent = "";
+    }
+    if (event === "SIGNED_OUT" && state.currentUser) showSignedOut("");
+  });
 
   // A stored prototype username is never sufficient to restore a signed-in state.
   restoreSession();
