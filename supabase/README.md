@@ -95,8 +95,7 @@ supabase functions deploy admin-create-account --no-verify-jwt
 
 JWT verification is disabled at the gateway because the function performs its
 own bearer-token validation. It rejects requests without a valid signed-in admin
-session. It does not yet replace the website's local-only Users & Roles screen;
-the front-end integration is a separate remaining task.
+session. The Users & Roles screen now creates teacher, student and parent accounts through this function and supports administrator password resets through the separate reset function. It does not yet list existing cloud accounts or support account removal.
 
 The account function currently supports teacher, student and parent roles. Admin
 accounts should only be provisioned manually by the project owner until a
@@ -129,9 +128,7 @@ Supabase browser client. It exposes `window.ArbormisCloud` with username
 sign-in, current-session identity lookup (including linked student/parent and
 teacher-class relationships), sign-out, scoped workspace reads, behaviour
 inserts, attendance upserts, lesson and assignment writes, student submissions,
-notice creation, settings writes, and admin password reset requests. It does not replace the existing login form or local data model yet;
-those changes are intentionally held until the migration and role-specific UI
-are ready. The private `login_usernames` table is never queried by the browser:
+notice creation, settings writes, and admin password reset requests. The login form now calls this adapter for role-aware session identity, including linked student/parent records and teacher class assignments. The main MIS data model and page actions are not yet cloud-backed. The private `login_usernames` table is never queried by the browser:
 the username is returned by the username-login Edge Function after successful
 authentication.
 
@@ -159,9 +156,9 @@ designed to run while signed in as the school's Supabase admin.
 
 ## Current integration status and known gaps
 
-The shared-data adapter and one-time migration routine are preparation only. The existing sign-in form, user-management screen, attendance/learning screens, and other MIS features still operate on browser-local state. Do not treat the presence of the adapter as evidence that records are syncing between computers.
+The shared-data adapter and one-time migration routine are preparation only. The sign-in form now uses Supabase Auth, and account creation/password resets use server-side functions. The students, behaviour, attendance/learning screens, and most other MIS features still operate on browser-local state. Do not treat the presence of the adapter as evidence that records are syncing between computers.
 
-Before switching the website, the remaining implementation must connect login/session restore/logout, load role-scoped cloud data into the existing screen model, write every supported change to Supabase, replace local-only user creation/reset/removal, and test each role against real RLS policies. The current migration routine imports core classes, students, behaviour (including level, staff display name and status), attendance, lessons, assignments, points levels, year groups and configurable point reasons; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events and audit history). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
+Before treating the website as a shared cloud MIS, the remaining implementation must load role-scoped cloud data into the existing screen model, write every supported change to Supabase, finish cloud account listing/removal and Staff/Admin account handling, and test each role against real RLS policies. The current migration routine imports core classes, students, behaviour (including level, staff display name and status), attendance, lessons, assignments, points levels, year groups and configurable point reasons; it does not yet migrate every extra prototype feature (for example private messages, pastoral cases, detentions, cover assignments, calendar events and audit history). These must either receive their own secure tables and migration or be explicitly excluded from the production release.
 
 The account-provisioning function currently supports teacher, student and parent accounts. The old prototype also has a separate Staff role and Admin role; neither should be silently converted or created through the teacher/student/parent endpoint. A role mapping and secure administrator account workflow must be completed before those account types are migrated.
 
@@ -179,4 +176,4 @@ Deploy it with:
 supabase functions deploy admin-reset-account --no-verify-jwt
 ```
 
-The function performs its own authentication and school-role checks. It is not yet connected to the existing Users & Roles screen. Username-only accounts still have no email recovery address.
+The function performs its own authentication and school-role checks. It is not yet connected to the Users & Roles screen. Username-only accounts still have no email recovery address.
