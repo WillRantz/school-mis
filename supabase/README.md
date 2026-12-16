@@ -135,3 +135,19 @@ A JavaScript syntax check has been run against the new adapter and all inline
 scripts in `index.html`. This is not a substitute for running the SQL against
 the actual Supabase project and testing with real admin, teacher, student and
 parent accounts.
+
+
+## Local MIS data migration preparation
+
+The browser adapter now includes an admin-only `migrateLocalData()` operation.
+It reads the current browser's `schoolMISPrototype` data and repeatably upserts
+classes, students, behaviour history, attendance, lessons, assignments, points
+levels and year groups. It deliberately ignores the local `accounts` array and
+does not copy passwords. Legacy record IDs are used to avoid duplicate
+behaviour, lesson and assignment rows on repeat imports.
+
+This operation is not exposed as a button and is not called automatically yet.
+The login screen and all existing page actions still use the local demo account
+system. It must only be enabled after the Supabase login is connected and the
+admin, teacher, student and parent views have been tested. The migration is
+designed to run while signed in as the school's Supabase admin.
