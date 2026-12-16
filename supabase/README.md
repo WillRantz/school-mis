@@ -74,9 +74,7 @@ After the first migration has been applied and verified, run
 lessons, assignments, student submissions and school notices with row-level
 security. It is also additive and does not change the live website.
 
-The website has not yet been switched to these tables. Do not import real pupil
-records until the front-end sync and role-account migration are completed and
-tested.
+The working branch now reads from these tables after login and writes several core workflows to them. It has not been tested against the live Supabase project, so do not treat it as production-ready or use it with real pupil records until the setup and role permissions have been verified.
 
 
 ## Admin account provisioning
@@ -120,18 +118,11 @@ administrator accounts.
 ## Browser data adapter (integration work in progress)
 
 `mis-data-client.js` is loaded by the branch's `index.html` after the
-Supabase browser client. It exposes `window.ArbormisCloud` with username
-sign-in, current-session identity lookup (including linked student/parent and
-teacher-class relationships), sign-out, scoped workspace reads, behaviour
-inserts, attendance upserts, lesson and assignment writes, student submissions,
-notice creation, settings writes, and admin password reset requests. The login form now calls this adapter for role-aware session identity, including linked student/parent records and teacher class assignments. The main MIS data model and page actions are not yet cloud-backed. The private `login_usernames` table is never queried by the browser:
+Supabase browser client. It exposes `window.ArbormisCloud` with current-session identity lookup (including linked student/parent and teacher-class relationships), sign-out, scoped workspace reads, class and student upserts, behaviour inserts, attendance upserts, lesson and assignment writes, assignment completion, student submissions, notice creation, settings writes, migration and administrator account operations. The login form uses the username-login Edge Function and loads the role-scoped workspace after authentication. Some other MIS modules and edit/delete paths are still browser-local. The private `login_usernames` table is never queried by the browser:
 the username is returned by the username-login Edge Function after successful
 authentication.
 
-A JavaScript syntax check has been run against the new adapter and all inline
-scripts in `index.html`. This is not a substitute for running the SQL against
-the actual Supabase project and testing with real admin, teacher, student and
-parent accounts.
+Static source review has been performed, but a full browser test and live Supabase SQL/RLS test have not yet been completed.
 
 
 ## Local MIS data migration preparation
@@ -143,7 +134,7 @@ levels, year groups and configurable positive/negative point reasons. It deliber
 does not copy passwords. Legacy record IDs are used to avoid duplicate
 behaviour, lesson and assignment rows on repeat imports. The operation reports counts of records it skips because they have no matching student or class target, and stops if duplicate local student IDs are detected.
 
-This operation is not exposed as a button and is not called automatically yet. The login screen now uses Supabase Auth, but existing data pages still use browser-local state. The migration must only be enabled after role-scoped cloud loading and writing have been tested for admin, teacher, student and parent accounts. It is designed to run while signed in as the school's Supabase admin.
+The Users & Roles screen exposes this operation to signed-in administrators. It is not called automatically. Run it only from the browser that contains the school records you intend to import, and keep a separate backup first. It is designed to run while signed in as the school's Supabase admin.
 
 
 ## Current integration status and known gaps
