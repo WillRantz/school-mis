@@ -1457,6 +1457,48 @@ setInterval(()=>{
      This initialises the client only; MIS records are not synchronised yet. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// Cloud-backed account creation replaces the prototype's browser-only password storage.
+renderUsers = function(){
+  $("content").innerHTML = pageHead("Users & roles","Create secure school accounts. Usernames and passwords are managed by Supabase.",'<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>') +
+    '<div class="notice" style="margin-bottom:16px">New teacher, student and parent accounts are created securely in Supabase. Existing local demo accounts are not real cloud accounts and are not shown here. Account listing and removal are being completed separately; do not use the old browser-only account records.</div><div class="panel"><div class="panel-body"><h3>Administrator account tools</h3><p class="muted">Use Add user to create a teacher, student or parent account. Password resets are available by username. Administrator and Staff accounts cannot be created through this screen.</p><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user password</button></div></div>';
+};
+openUserModal = function(){
+  const studentOptions = state.students.map(st => '<option value="' + esc(st.id) + '">' + esc(st.first+" "+st.last) + ' · ' + esc(st.id) + '</option>').join("");
+  const classOptions = state.classes.map(name => '<option value="' + esc(name) + '">' + esc(name) + '</option>').join("");
+  openModal("Create school account",'<div class="form-grid">' +
+    '<div class="field"><label>Full name *</label><input id="uName" required maxlength="120"></div>' +
+    '<div class="field"><label>Username *</label><input id="uUsername" required maxlength="40" autocomplete="off"></div>' +
+    '<div class="field"><label>Password * (at least 10 characters)</label><input id="uPassword" type="password" required minlength="10" autocomplete="new-password"></div>' +
+    '<div class="field"><label>Role *</label><select id="uRole"><option value="teacher">Teacher</option><option value="student">Student</option><option value="parent">Parent</option></select></div>' +
+    '<div class="field span-2"><label>Link student record(s) (student/parent)</label><select id="uStudents" multiple size="6" style="min-height:120px;width:100%">' + studentOptions + '</select><small class="muted">Select one student for a student login, or one or more for a parent login.</small></div>' +
+    '<div class="field span-2"><label>Assign class(es) (teacher)</label><select id="uClasses" multiple size="5" style="min-height:100px;width:100%">' + classOptions + '</select></div>' +
+    '</div>','<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="createCloudAccountBtn" onclick="saveUser()">Create account</button>');
+};
+saveUser = async function(){
+  const name=$("uName").value.trim(), username=$("uUsername").value.trim(), password=$("uPassword").value, role=$("uRole").value;
+  const studentIds=Array.from($("uStudents").selectedOptions).map(o=>o.value);
+  const classNames=Array.from($("uClasses").selectedOptions).map(o=>o.value);
+  if(!name||!username||password.length<10){showToast("Enter a name, username and password of at least 10 characters.");return;}
+  if(role==="student"&&studentIds.length!==1){showToast("Select exactly one student for a student account.");return;}
+  if(role==="parent"&&!studentIds.length){showToast("Select at least one child for a parent account.");return;}
+  if(role==="teacher"&&!classNames.length){showToast("Select at least one class for a teacher account.");return;}
+  const btn=$("createCloudAccountBtn");btn.disabled=true;btn.textContent="Creating…";
+  try{
+    await window.ArbormisCloud.createAccount({name,username,password,role,studentIds,classNames});
+    closeModal();showToast("Cloud account created successfully.");renderUsers();
+  }catch(error){showToast(error.message||"Account could not be created.");}
+  finally{btn.disabled=false;btn.textContent="Create account";}
+};
+async function resetCloudUserPassword(){
+  const username=prompt("Enter the account username:");
+  if(!username)return;
+  const password=prompt("Enter a new password (at least 10 characters):");
+  if(!password)return;
+  if(password.length<10){showToast("Password must be at least 10 characters.");return;}
+  try{await window.ArbormisCloud.resetAccountPassword(username,password);showToast("Password reset successfully.");}
+  catch(error){showToast(error.message||"Password could not be reset.");}
+}
+
 const SUPABASE_URL = "https://uxmutidvfvrubzbmidnf.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bGN5V_urlFVNysGjhUFllA_3q6ZzZ2N";
 const supabaseClient = window.supabase.createClient(
