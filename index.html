@@ -171,28 +171,11 @@ loadData=function(){
   originalLoadData();
   try{
     const raw=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
-    state.accounts=Array.isArray(raw.accounts)?raw.accounts:[];
-    // Always keep working demo accounts, even if older or empty browser data exists.
-    const adminAccount=state.accounts.find(a=>String(a.username||"").trim().toLowerCase()==="admin");
-    if(adminAccount){
-      adminAccount.username="admin";
-      adminAccount.password="School123!";
-      adminAccount.role="Admin";
-      adminAccount.name=adminAccount.name||"Alex Morgan";
-      adminAccount.studentId="";
-    } else {
-      state.accounts.unshift({username:"admin",password:"School123!",role:"Admin",name:"Alex Morgan",studentId:""});
-    }
-    // Provide a dedicated teacher demo login; preserve all other teacher accounts.
-    const teacherAccount=state.accounts.find(a=>String(a.username||"").trim().toLowerCase()==="teacher");
-    if(teacherAccount){
-      teacherAccount.username="teacher";
-      teacherAccount.password="Teacher123!";
-      teacherAccount.role="Teacher";
-      teacherAccount.name=teacherAccount.name||"Jamie Taylor";
-      teacherAccount.studentId="";
-    } else {
-      state.accounts.push({username:"teacher",password:"Teacher123!",role:"Teacher",name:"Jamie Taylor",studentId:""});
+    // Authentication is handled by Supabase. Discard legacy browser-stored passwords.
+    state.accounts=[];
+    if(Object.prototype.hasOwnProperty.call(raw,"accounts")){
+      delete raw.accounts;
+      localStorage.setItem("schoolMISPrototype",JSON.stringify(raw));
     }
     state.attendance=raw.attendance||[];
     state.lessons=raw.lessons||[
@@ -200,18 +183,15 @@ loadData=function(){
       {id:2,title:"Reading and inference",subject:"English",className:"8B",teacher:"Sam Green",date:today,details:"Read the extract and answer the questions."}
     ];
     state.assignments=raw.assignments||[];
-  }catch(e){state.accounts=[{username:"admin",password:"School123!",role:"Admin",name:"Alex Morgan",studentId:""}];state.attendance=[];state.lessons=[];state.assignments=[];}
-  state.students.forEach(st=>{
-    if(!state.accounts.some(a=>a.studentId===st.id))
-      state.accounts.push({username:st.id.toLowerCase(),password:"Student123!",role:"Student",name:st.first+" "+st.last,studentId:st.id});
-  });
-  // Persist the repaired account list so the demo login remains available on reload.
-  try { saveData(); } catch(e) { console.warn("Could not persist demo accounts:", e); }
+  }catch(e){state.accounts=[];state.attendance=[];state.lessons=[];state.assignments=[];}
+  // Persist only school records, never local account objects or passwords.
+  try { saveData(); } catch(e) { console.warn("Could not persist MIS data:", e); }
 };
 saveData=function(){
   originalSaveData();
   const raw=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
-  Object.assign(raw,{accounts:state.accounts,attendance:state.attendance,lessons:state.lessons,assignments:state.assignments});
+  delete raw.accounts;
+  Object.assign(raw,{attendance:state.attendance,lessons:state.lessons,assignments:state.assignments});
   localStorage.setItem("schoolMISPrototype",JSON.stringify(raw));
 };
 const staffRole=()=>state.currentUser&&["Admin","Teacher","Staff"].includes(state.currentUser.role);
