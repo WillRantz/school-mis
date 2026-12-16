@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.admin-reset-account]
 verify_jwt = false
+
+[functions.admin-list-accounts]
+verify_jwt = false
