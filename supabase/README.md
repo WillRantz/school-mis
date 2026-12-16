@@ -28,3 +28,38 @@ This folder contains the first additive database migration for the Arbor MIS.
 RLS grants school members class visibility, restricts students and behaviour entries to admins, assigned teachers, linked students, or linked parents, and reserves relationship changes for admins.
 
 This is a foundation, not a complete sync release. Attendance, lessons, assignments, notices, settings, migration/import, account provisioning, and frontend integration still need separate work and testing.
+
+
+## Username login Edge Function
+
+The repository also includes the source for the `username-login` Edge Function at
+`functions/username-login/index.ts`. It looks up a username in the private
+`login_usernames` table, obtains the associated Auth email using a server-side
+secret, and signs in through Supabase Auth. It never reads or stores a plaintext
+password in the website database.
+
+### Required function secrets
+
+The function accepts either of the standard/new key variable names:
+- `SUPABASE_URL` (provided by Supabase in hosted functions)
+- `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY`
+- `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`
+
+The secret/service-role key must exist only in Supabase function secrets. Never add
+it to this repository, the website, or a message.
+
+### Deploy (only when ready to switch the website to Supabase Auth)
+
+From the repository root, with the Supabase CLI linked to the correct project:
+
+```sh
+supabase functions deploy username-login --no-verify-jwt
+```
+
+The `--no-verify-jwt` option is required because users are not signed in when they
+call the login endpoint. The function itself only returns a session after Supabase
+Auth verifies the password. Keep Supabase Auth rate limits enabled.
+
+Do not deploy this as a replacement until the website login integration and
+account migration are ready. Existing teacher, student, and parent demo accounts
+are not automatically converted into Supabase Auth accounts by this function.
