@@ -2,7 +2,7 @@
 select t.table_name, coalesce(c.relrowsecurity,false) as rls_enabled
 from (values
  ('mis_attendance'),('mis_lessons'),('mis_assignments'),
- ('mis_assignment_submissions'),('mis_school_notices'),('mis_school_settings')
+ ('mis_assignment_submissions'),('mis_school_events'),('mis_school_notices'),('mis_school_settings')
 ) as t(table_name)
 left join pg_class c on c.relname=t.table_name
 left join pg_namespace n on n.oid=c.relnamespace and n.nspname='public'
@@ -13,7 +13,7 @@ from pg_policies
 where schemaname='public'
   and tablename in (
     'mis_attendance','mis_lessons','mis_assignments',
-    'mis_assignment_submissions','mis_school_notices','mis_school_settings'
+    'mis_assignment_submissions','mis_school_events','mis_school_notices','mis_school_settings'
   )
 order by tablename, policyname;
 
@@ -38,6 +38,7 @@ where table_schema='public'
     or (table_name='mis_behaviour_entries' and column_name in ('level','staff_name','status'))
     or (table_name='mis_lessons' and column_name='legacy_id')
     or (table_name='mis_assignments' and column_name='legacy_id')
+    or (table_name='mis_school_events' and column_name='legacy_id')
     or (table_name='mis_school_notices' and column_name in ('expires_on','color'))
   )
 order by table_name, column_name;
