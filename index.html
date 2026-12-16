@@ -631,9 +631,10 @@ setupRoleNav=function(){
 const _featureRenderBase=render;
 render=function(){
   const p=state.currentPage;
-  if(["attendanceDashboard","rewards","pastoral","calendar","detentions","cover","staffdashboard","audit","globalSearch","permissions","parentportal"].includes(p)){
+  if(p==="calendar")return renderSchoolCalendar();
+  if(["attendanceDashboard","rewards","pastoral","detentions","cover","staffdashboard","audit","globalSearch","permissions","parentportal"].includes(p)){
     if(!featureGuard(p))return;
-    return ({attendanceDashboard:renderAttendanceDashboard,rewards:renderRewardsCentre,pastoral:renderPastoral,calendar:renderSchoolCalendar,detentions:renderDetentions,cover:renderCoverManager,staffdashboard:renderStaffDashboard,audit:renderAuditLog,globalSearch:renderGlobalSearch,permissions:renderPermissions,parentportal:renderParentPortal})[p]();
+    return ({attendanceDashboard:renderAttendanceDashboard,rewards:renderRewardsCentre,pastoral:renderPastoral,detentions:renderDetentions,cover:renderCoverManager,staffdashboard:renderStaffDashboard,audit:renderAuditLog,globalSearch:renderGlobalSearch,permissions:renderPermissions,parentportal:renderParentPortal})[p]();
   }
   if(state.currentUser?.role==="Parent"&&!staffRole())return renderParentPortal();
   return _featureRenderBase();
@@ -1604,6 +1605,8 @@ setupRoleNav = function(){
   document.querySelectorAll(".nav-btn").forEach(button=>{
     if(notCloudReady.has(button.dataset.page)) button.classList.add("hidden");
   });
+  const calendarButton=document.querySelector('.nav-btn[data-page="calendar"]');
+  if(calendarButton&&state.currentUser)calendarButton.classList.remove("hidden");
 };
 
 // Real Supabase Auth: usernames are resolved server-side by the username-login
