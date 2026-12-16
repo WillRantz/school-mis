@@ -42,8 +42,8 @@ password in the website database.
 
 The function accepts either of the standard/new key variable names:
 - `SUPABASE_URL` (provided by Supabase in hosted functions)
-- `SUPABASE_PUBLISHABLE_KEY` or `SUPABASE_ANON_KEY`
-- `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_PUBLISHABLE_KEYS`, or `SUPABASE_ANON_KEY`
+- `SUPABASE_SECRET_KEY`, `SUPABASE_SECRET_KEYS`, or `SUPABASE_SERVICE_ROLE_KEY`
 
 The secret/service-role key must exist only in Supabase function secrets. Never add
 it to this repository, the website, or a message.
