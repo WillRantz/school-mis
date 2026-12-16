@@ -1296,7 +1296,7 @@ openUserModal=function(){
     <div class="field"><label>Full name *</label><input id="uName" required autocomplete="off"></div>
     <div class="field"><label>Username *</label><input id="uUsername" required autocomplete="off"></div>
     <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10" autocomplete="new-password"></div>
-    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option></select></div>
+    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option><option value="Admin">Admin</option></select></div>
     <div class="field" id="uTitleField"><label>Staff title *</label><select id="uTitle"><option>Mr</option><option>Mrs</option><option>Miss</option></select></div>
     <div class="field span-2" id="uStudentField"><label id="uStudentLabel">Link student record</label><select id="uStudent"><option value="">Choose a student…</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)} · ${esc(s.className)}</option>`).join("")}</select><small class="muted" id="uStudentHelp">Student and parent accounts must be linked to a student record. A parent can be linked to a student who already has their own student login.</small></div>
   </div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);
