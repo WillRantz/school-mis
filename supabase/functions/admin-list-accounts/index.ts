@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
     const secretKey = Deno.env.get("SUPABASE_SECRET_KEY") ??
       Deno.env.get("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !publicKey || !secretKey) return reply(500, { error: "Account service is not configured." });
-    const token = req.headers.get("Authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+    const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return reply(401, { error: "Sign in as an administrator first." });
 
     let input: Record<string, unknown>;
