@@ -371,6 +371,15 @@ create policy mis_events_select on public.mis_school_events for select to authen
 using (
   public.mis_is_school_admin(school_id)
   or (
+    created_by = auth.uid()
+    and exists (
+      select 1 from public.school_members sm
+      where sm.school_id = mis_school_events.school_id
+        and sm.user_id = auth.uid()
+        and lower(sm.role) = 'teacher'
+    )
+  )
+  or (
     published = true
     and public.mis_is_school_member(school_id)
     and (
