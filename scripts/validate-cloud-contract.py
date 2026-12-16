@@ -8,8 +8,6 @@ phase2 = (root / "supabase/shared-workspace-phase-2.sql").read_text(encoding="ut
 username_setup = (root / "supabase/username-login-setup.sql").read_text(encoding="utf-8")
 schema = foundation + "\n" + phase2
 
-# Every MIS table accessed by the browser adapter must exist, have RLS, and
-# expose the columns used by the adapter's reads/writes.
 required_columns = {
     "mis_classes": {"id", "school_id", "name", "year_group"},
     "mis_students": {"id", "school_id", "local_student_id", "first_name", "last_name", "year_group", "class_id", "house", "status"},
@@ -26,50 +24,45 @@ required_columns = {
     "mis_school_settings": {"school_id", "setting_key", "setting_value", "updated_by", "updated_at"},
 }
 
-adapter_tables = set(re.findall(r'\\.from\\(["\'](mis_[a-z_]+)["\']\\)', adapter))
+adapter_tables = set(re.findall(r'\.from\(["\'](mis_[a-z_]+)["\']\)', adapter))
 for table, columns in required_columns.items():
     if table not in adapter_tables:
         raise SystemExit(f"Adapter/schema contract failed: {table} is not accessed by the adapter.")
     create = re.search(
-        rf"create table if not exists public\\.{table}\\s*\\((.*?)\\n\\);",
+        rf"create table if not exists public\.{table}\s*\((.*?)\n\);",
         schema, re.I | re.S
     )
     if not create:
         raise SystemExit(f"Schema contract failed: missing CREATE TABLE for {table}.")
     scoped = create.group(1)
-    for alter in re.finditer(rf"alter table public\\.{table}\\b(.*?);", schema, re.I | re.S):
-        scoped += "\\n" + alter.group(1)
+    for alter in re.finditer(rf"alter table public\.{table}\b(.*?);", schema, re.I | re.S):
+        scoped += "\n" + alter.group(1)
     for column in columns:
-        if not re.search(rf"\\b{column}\\b", scoped, re.I):
+        if not re.search(rf"\b{column}\b", scoped, re.I):
             raise SystemExit(f"Schema contract failed: {table}.{column} is missing.")
-    if not re.search(rf"alter table public\\.{table} enable row level security", schema, re.I):
+    if not re.search(rf"alter table public\.{table} enable row level security", schema, re.I):
         raise SystemExit(f"Security contract failed: RLS is not enabled on {table}.")
-    if not re.search(rf"create policy [^;]+ on public\\.{table}\\b", schema, re.I):
+    if not re.search(rf"create policy [^;]+ on public\.{table}\b", schema, re.I):
         raise SystemExit(f"Security contract failed: no RLS policy is defined for {table}.")
     print(f"Adapter/schema/RLS contract OK: {table}")
 
-# The username lookup is privileged server-side only; the browser must never
-# query the private mapping table or contain a Supabase secret.
 if "login_usernames" in adapter:
     raise SystemExit("Security contract failed: browser adapter references login_usernames.")
 for forbidden in ("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY", "sb_secret_", "service_role"):
     if forbidden.lower() in adapter.lower():
         raise SystemExit(f"Security contract failed: privileged secret marker found in adapter: {forbidden}.")
-if not re.search(r"alter table public\\.login_usernames enable row level security", username_setup, re.I):
+if not re.search(r"alter table public\.login_usernames enable row level security", username_setup, re.I):
     raise SystemExit("Security contract failed: login_usernames does not have RLS enabled.")
-if not re.search(r"revoke all on table public\\.login_usernames from public, anon, authenticated", username_setup, re.I):
+if not re.search(r"revoke all on table public\.login_usernames from public, anon, authenticated", username_setup, re.I):
     raise SystemExit("Security contract failed: browser roles are not denied login_usernames access.")
-if not re.search(r"grant all on table public\\.login_usernames to service_role", username_setup, re.I):
+if not re.search(r"grant all on table public\.login_usernames to service_role", username_setup, re.I):
     raise SystemExit("Security contract failed: service_role mapping access is not explicitly granted.")
 print("Private username mapping security contract OK")
 
-# Administrator endpoints must verify the bearer token and check the caller's
-# school membership role; disabling gateway JWT verification is intentional
-# because each endpoint performs these checks itself.
 for name in ("admin-create-account", "admin-list-accounts", "admin-reset-account"):
     source = (root / f"supabase/functions/{name}/index.ts").read_text(encoding="utf-8")
-    if not re.search(r"auth\\.getUser\\((?:bearer|token)\\)", source):
+    if not re.search(r"auth\.getUser\((?:bearer|token)\)", source):
         raise SystemExit(f"Security contract failed: {name} does not verify the caller token.")
-    if not re.search(r'lower\\(.*?role.*?\\).*?admin|toLowerCase\\(\\).*?admin', source, re.I | re.S):
+    if not re.search(r'lower\(.*?role.*?\).*?admin|toLowerCase\(\).*?admin', source, re.I | re.S):
         raise SystemExit(f"Security contract failed: {name} does not check the administrator role.")
     print(f"Administrator endpoint security contract OK: {name}")
