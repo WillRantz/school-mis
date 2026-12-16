@@ -71,6 +71,10 @@ create index if not exists mis_notices_school_created_idx on public.mis_school_n
 -- Preserve legacy local-browser identifiers for safe repeatable migration.
 alter table public.mis_behaviour_entries
   add column if not exists legacy_id text;
+alter table public.mis_behaviour_entries
+  add column if not exists level integer not null default 1,
+  add column if not exists staff_name text,
+  add column if not exists status text not null default 'Recorded';
 create unique index if not exists mis_behaviour_school_legacy_id_uidx
   on public.mis_behaviour_entries(school_id, legacy_id);
 
