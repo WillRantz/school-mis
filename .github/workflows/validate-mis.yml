@@ -18,6 +18,12 @@ jobs:
           node-version: 22
       - name: Check browser adapter
         run: node --check supabase/mis-data-client.js
+      - name: Ensure no demo passwords or Supabase secrets enter browser source
+        run: |
+          if grep -E 'School123!|Teacher123!|Student123!|sb_secret_|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|service_role' index.html; then
+            echo "A demo password or server-side Supabase secret was found in index.html."
+            exit 1
+          fi
       - name: Extract and check inline browser scripts
         run: |
           python - <<'PY'
