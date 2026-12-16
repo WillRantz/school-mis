@@ -1551,6 +1551,18 @@ console.log("Supabase client initialised.");
     account.title = String(meta.title || "");
     return account;
   }
+  const originalRenderStudents = renderStudents;
+  renderStudents = function(){
+    originalRenderStudents();
+    if(!isAdmin()){
+      document.querySelectorAll('#content button[onclick="importStudents()"],#content button[onclick="openStudentModal()"],#content button[onclick^="openStudentModal("]').forEach(button=>button.remove());
+    }
+  };
+  const originalRenderClasses = renderClasses;
+  renderClasses = function(){
+    originalRenderClasses();
+    if(!isAdmin()) document.querySelectorAll('#content button[onclick="openClassModal()"]').forEach(button=>button.remove());
+  };
   async function loadCloudWorkspace(){
     const workspace = await window.ArbormisCloud.loadWorkspace();
     state.classes = (workspace.classes || []).map(item => item.name);
@@ -1573,6 +1585,7 @@ console.log("Supabase client initialised.");
     loginScreen.classList.add("hidden");
     appScreen.classList.remove("hidden");
     setupRoleNav();
+    if(!isAdmin()) document.querySelectorAll('.nav-btn[data-page="classes"],.nav-btn[data-page="settings"],.nav-btn[data-page="users"]').forEach(button=>button.classList.add("hidden"));
     go(staffRole() ? "dashboard" : "studenthome");
     syncSignedInUserDisplay?.();
   }
