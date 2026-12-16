@@ -1796,6 +1796,7 @@ console.log("Supabase client initialised.");
       if(error) throw error;
       lastCloudUpdatedAt = new Date().toISOString();
       setStatus("Synced to school", "#168452");
+      return true;
     }catch(error){
       console.error("School data sync failed:", error);
       setStatus("Sync failed — saved on this device", "#b45309");
@@ -1804,6 +1805,7 @@ console.log("Supabase client initialised.");
         lastErrorToastAt = now;
         showToast("Your changes are saved on this device, but could not reach the school database. Check your connection and sign in again.");
       }
+      return false;
     }finally{
       syncing = false;
     }
@@ -1850,7 +1852,8 @@ console.log("Supabase client initialised.");
         setStatus("Synced to school", "#168452");
       }else{
         // First staff device safely seeds the empty shared row from its existing browser data.
-        await pushCloud();
+        const uploaded = await pushCloud();
+        if(!uploaded) throw new Error("The first upload to the school database did not complete.");
         localStorage.setItem("schoolMISCloudMergeDone","yes");
         setStatus("Your existing records are now in the school database", "#168452");
       }
