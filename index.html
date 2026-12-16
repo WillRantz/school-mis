@@ -842,8 +842,8 @@ openUserModal=function(){
   openModal("Add account",`<div class="form-grid">
     <div class="field"><label>Full name *</label><input id="uName" required autocomplete="off"></div>
     <div class="field"><label>Username *</label><input id="uUsername" required autocomplete="off"></div>
-    <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="6" autocomplete="new-password"></div>
-    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Staff">Staff</option><option value="Admin">Admin</option><option value="Student">Student</option><option value="Parent">Parent / carer</option></select></div>
+    <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10" autocomplete="new-password"></div>
+    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option></select></div>
     <div class="field span-2" id="uStudentField"><label id="uStudentLabel">Link student record</label><select id="uStudent"><option value="">Choose a student…</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)} · ${esc(s.className)}</option>`).join("")}</select><small class="muted" id="uStudentHelp">Student and parent accounts must be linked to a student record. A parent can be linked to a student who already has their own student login.</small></div>
   </div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);
   updateAccountLinkField();
@@ -1320,15 +1320,35 @@ updateAccountLinkField=function(){
   help.textContent=role==="Parent"?"Choose the child this parent or carer is allowed to view. Multiple parent accounts can link to the same student.":"Student accounts must be linked to a student record.";
   if(titleField)titleField.classList.toggle("hidden",!["Teacher","Staff","Admin"].includes(role));
 };
-saveUser=function(){
+saveUser=async function(){
   const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
-  const title=$("uTitle")?.value||"Mr";
-  if(!name||!username||password.length<6)return showToast("Enter a name, username and password of at least 6 characters.");
-  if(state.accounts.some(a=>a.username.toLowerCase()===username.toLowerCase()))return showToast("That username is already in use.");
-  if((role==="Student"||role==="Parent")&&!studentId)return showToast("Link a student record for student and parent accounts.");
-  if(role==="Student"&&studentId&&state.accounts.some(a=>a.studentId===studentId&&a.role==="Student"))return showToast("That student already has a linked student account.");
-  state.accounts.push({name,username,password,role,studentId,title:["Teacher","Staff","Admin"].includes(role)?title:""});
-  saveData();closeModal();renderUsers();showToast("Account created.");
+  const title=$("uTitle")?.value||"";
+  if(!name||!username||password.length<10)return showToast("Enter a name, username and password of at least 10 characters.");
+  if(!/^[a-zA-Z0-9._-]{3,40}$/.test(username))return showToast("Username must be 3–40 characters using letters, numbers, dots, hyphens or underscores.");
+  if(role==="Student"&&!studentId)return showToast("Link a student record for student accounts.");
+  const buttons=document.querySelectorAll(".modal-foot button");buttons.forEach(b=>b.disabled=true);
+  try{
+    const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Your admin session has expired. Sign in again.");
+    const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{
+      school_id:"1c78dfe0-364a-4422-9614-91646f873035",
+      name,username,password,role:role.toLowerCase(),student_id:studentId||null,title
+    }});
+    if(error){
+      let message=data?.error||error.message||"The account could not be created.";
+      try{const response=error.context;if(response&&typeof response.clone==="function"){const body=await response.clone().json();message=body.error||message;}}catch(_){}
+      throw new Error(message);
+    }
+    if(!data?.user_id)throw new Error(data?.error||"The account service did not confirm account creation.");
+    state.accounts.push({name,username,role,studentId,title});
+    saveData();closeModal();renderUsers();
+    showToast("Account created in Supabase. The user can now sign in.");
+  }catch(error){
+    console.error("Cloud account creation failed:",error);
+    showToast(error.message||"The account could not be created.");
+    buttons.forEach(b=>b.disabled=false);
+  }
 };
 
 // Keep the dashboard greeting aligned with the logged-in account.
