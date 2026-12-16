@@ -128,7 +128,8 @@ administrator accounts.
 Supabase browser client. It exposes `window.ArbormisCloud` with username
 sign-in, current-session identity lookup (including linked student/parent and
 teacher-class relationships), sign-out, scoped workspace reads, behaviour
-inserts and attendance upserts. It does not replace the existing login form or local data model yet;
+inserts, attendance upserts, lesson and assignment writes, student submissions,
+notice creation, settings writes, and admin password reset requests. It does not replace the existing login form or local data model yet;
 those changes are intentionally held until the migration and role-specific UI
 are ready. The private `login_usernames` table is never queried by the browser:
 the username is returned by the username-login Edge Function after successful
@@ -166,3 +167,16 @@ The account-provisioning function currently supports teacher, student and parent
 
 The synthetic Auth email address used for username-only accounts is not a recovery email. Password recovery therefore needs an administrator-assisted workflow or a real verified email address before the system is used with real accounts. Do not assume email-based password reset will work for these accounts.
 
+
+
+## Admin password reset function
+
+The repository includes `functions/admin-reset-account/index.ts` for administrator-assisted password resets. It validates the caller's bearer token and confirms that the caller is an administrator of the requested school. It refuses to reset administrator accounts through this endpoint.
+
+Deploy it with:
+
+```sh
+supabase functions deploy admin-reset-account --no-verify-jwt
+```
+
+The function performs its own authentication and school-role checks. It is not yet connected to the existing Users & Roles screen. Username-only accounts still have no email recovery address.
