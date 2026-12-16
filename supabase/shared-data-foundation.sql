@@ -166,7 +166,16 @@ using (public.mis_can_view_student(id));
 drop policy if exists mis_students_admin_write on public.mis_students;
 create policy mis_students_admin_write on public.mis_students for all to authenticated
 using (public.mis_is_school_admin(school_id))
-with check (public.mis_is_school_admin(school_id));
+with check (
+  public.mis_is_school_admin(school_id)
+  and (
+    class_id is null
+    or exists (
+      select 1 from public.mis_classes c
+      where c.id = mis_students.class_id and c.school_id = mis_students.school_id
+    )
+  )
+);
 
 drop policy if exists mis_teacher_classes_select on public.mis_teacher_classes;
 create policy mis_teacher_classes_select on public.mis_teacher_classes for select to authenticated
@@ -175,7 +184,19 @@ using (teacher_user_id = auth.uid() or public.mis_is_school_admin(school_id));
 drop policy if exists mis_teacher_classes_admin_write on public.mis_teacher_classes;
 create policy mis_teacher_classes_admin_write on public.mis_teacher_classes for all to authenticated
 using (public.mis_is_school_admin(school_id))
-with check (public.mis_is_school_admin(school_id));
+with check (
+  public.mis_is_school_admin(school_id)
+  and exists (
+    select 1 from public.mis_classes c
+    where c.id = mis_teacher_classes.class_id and c.school_id = mis_teacher_classes.school_id
+  )
+  and exists (
+    select 1 from public.school_members sm
+    where sm.school_id = mis_teacher_classes.school_id
+      and sm.user_id = mis_teacher_classes.teacher_user_id
+      and lower(sm.role) = 'teacher'
+  )
+);
 
 drop policy if exists mis_student_users_select on public.mis_student_users;
 create policy mis_student_users_select on public.mis_student_users for select to authenticated
@@ -184,7 +205,19 @@ using (user_id = auth.uid() or public.mis_is_school_admin(school_id));
 drop policy if exists mis_student_users_admin_write on public.mis_student_users;
 create policy mis_student_users_admin_write on public.mis_student_users for all to authenticated
 using (public.mis_is_school_admin(school_id))
-with check (public.mis_is_school_admin(school_id));
+with check (
+  public.mis_is_school_admin(school_id)
+  and exists (
+    select 1 from public.mis_students st
+    where st.id = mis_student_users.student_id and st.school_id = mis_student_users.school_id
+  )
+  and exists (
+    select 1 from public.school_members sm
+    where sm.school_id = mis_student_users.school_id
+      and sm.user_id = mis_student_users.user_id
+      and lower(sm.role) = 'student'
+  )
+);
 
 drop policy if exists mis_parent_students_select on public.mis_parent_students;
 create policy mis_parent_students_select on public.mis_parent_students for select to authenticated
@@ -193,7 +226,19 @@ using (parent_user_id = auth.uid() or public.mis_is_school_admin(school_id));
 drop policy if exists mis_parent_students_admin_write on public.mis_parent_students;
 create policy mis_parent_students_admin_write on public.mis_parent_students for all to authenticated
 using (public.mis_is_school_admin(school_id))
-with check (public.mis_is_school_admin(school_id));
+with check (
+  public.mis_is_school_admin(school_id)
+  and exists (
+    select 1 from public.mis_students st
+    where st.id = mis_parent_students.student_id and st.school_id = mis_parent_students.school_id
+  )
+  and exists (
+    select 1 from public.school_members sm
+    where sm.school_id = mis_parent_students.school_id
+      and sm.user_id = mis_parent_students.parent_user_id
+      and lower(sm.role) = 'parent'
+  )
+);
 
 drop policy if exists mis_behaviour_select on public.mis_behaviour_entries;
 create policy mis_behaviour_select on public.mis_behaviour_entries for select to authenticated
