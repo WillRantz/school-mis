@@ -75,6 +75,8 @@ After the first migration has been applied and verified, run
 lessons, assignments, student submissions and school notices with row-level
 security. It is also additive and does not change the live website.
 
+If you already applied an earlier phase-two script, run the updated `shared-workspace-phase-2.sql` again so the notice expiry/colour columns and teacher notice policy are applied. The script is repeatable and refreshes its policies.
+
 The working branch now reads from these tables after login and writes several core workflows to them. It has not been tested against the live Supabase project, so do not treat it as production-ready or use it with real pupil records until the setup and role permissions have been verified.
 
 
@@ -180,7 +182,7 @@ The Users & Roles screen uses this function to display cloud accounts. Account r
 
 ## Core shared-data screen integration
 
-After a successful Supabase login, the website loads the rows visible to the signed-in role through RLS. Administrators can import this browser's saved core records from Users & Roles. The class, student, behaviour, attendance, lesson and assignment create/update paths, assignment completion, and point-reason settings now use the shared tables. The adapter deliberately does not claim that every prototype feature is synchronised: edit/delete paths and additional modules such as pastoral records, detentions, cover, calendar and private messaging still need their own implementation and testing.
+After a successful Supabase login, the website loads the rows visible to the signed-in role through RLS. Administrators can import this browser's saved core records from Users & Roles. The class, student, behaviour, attendance, lesson and assignment create/update paths, assignment completion, point-reason settings, and school notice publishing/deletion now use the shared tables. The adapter deliberately does not claim that every prototype feature is synchronised: edit/delete paths and additional modules such as pastoral records, detentions, cover, calendar and private messaging still need their own implementation and testing.
 
 The `admin-reset-account` function is now present in the repository and configured with `verify_jwt = false`. Deploy it along with the account-listing function:
 
