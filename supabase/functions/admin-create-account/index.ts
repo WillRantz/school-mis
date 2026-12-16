@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
 
   const email = username + "." + schoolId.replaceAll("-", "") + "@login.arbormis.invalid";
   const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email, password, email_confirm: true, user_metadata: { full_name: name },
+    email, password, email_confirm: true, user_metadata: { full_name: name, username },
   });
   if (createError || !created.user) {
     console.error("Auth account creation failed:", createError?.message);
