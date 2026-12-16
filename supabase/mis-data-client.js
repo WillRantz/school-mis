@@ -147,7 +147,7 @@
       reason: entry.reason,
       notes: entry.notes || entry.note || null,
       occurred_on: entry.date || new Date().toISOString().slice(0, 10),
-      staff_user_id: (await client.auth.getUser()).data.user?.id || null
+      staff_user_id: null
     }, { onConflict: "school_id,legacy_id" }).select().single();
     if (error) throw error;
     return data;
