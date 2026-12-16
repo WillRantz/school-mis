@@ -48,8 +48,8 @@
   <form id="loginForm" class="login-card">
     <div class="brandmark">✦</div>
     <h1>Welcome back</h1><p class="muted" style="margin:0 0 23px;font-size:13px">Sign in to Arbor MIS</p>
-    <div class="field"><label for="username">Username</label><input id="username" autocomplete="username" required placeholder="Enter your username" value="admin"></div>
-    <div class="field"><label for="password">Password</label><div class="password-row"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password" value="School123!"><button class="btn btn-outline" type="button" id="togglePassword">Show</button></div></div>
+    <div class="field"><label for="username">Username</label><input id="username" autocomplete="username" required placeholder="Enter your username"></div>
+    <div class="field"><label for="password">Password</label><div class="password-row"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password"><button class="btn btn-outline" type="button" id="togglePassword">Show</button></div></div>
     <button class="btn btn-primary full" type="submit" style="margin-top:8px">Log in →</button>
     <div id="loginError" class="muted" style="color:#c53b45;font-size:12px;margin-top:10px"></div>
   </form>
@@ -863,7 +863,7 @@ renderParentPortal=function(){
 loadData();
 const savedLogin=sessionStorage.getItem("schoolMISLoggedIn");
 if(savedLogin){const account=state.accounts.find(a=>a.username===savedLogin);if(account){state.currentUser=account;$("loginScreen").classList.add("hidden");$("app").classList.remove("hidden");setupRoleNav();go(staffRole()?"dashboard":"studenthome");}}
-else { $("username").value="admin"; $("password").value="School123!"; }
+else { $("username").value=""; $("password").value=""; }
 </script>
 
 <style>
@@ -1464,6 +1464,119 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_PUBLISHABLE_KEY
 );
 console.log("Supabase client initialised.");
+console.log("Supabase client initialised.");
+
+// Real Supabase Auth: usernames are resolved server-side by the username-login
+// Edge Function. No browser-stored password or demo account is used to sign in.
+(function installSupabaseAuthentication(){
+  const SCHOOL_ID = "1c78dfe0-364a-4422-9614-91646f873035";
+  const loginScreen = document.getElementById("loginScreen");
+  const appScreen = document.getElementById("app");
+  const errorBox = document.getElementById("loginError");
+  const submitButton = document.querySelector('#loginForm button[type="submit"]');
+
+  // The legacy prototype's sessionStorage login is not an authenticated session.
+  sessionStorage.removeItem("schoolMISLoggedIn");
+  appScreen.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
+
+  function showSignedOut(message){
+    state.currentUser = null;
+    appScreen.classList.add("hidden");
+    loginScreen.classList.remove("hidden");
+    if(message) errorBox.textContent = message;
+  }
+  function roleLabel(role){
+    const value = String(role || "").toLowerCase();
+    return ({admin:"Admin",teacher:"Teacher",staff:"Staff",student:"Student",parent:"Parent"}[value] || "");
+  }
+  async function buildAccount(user, username){
+    const {data: membership, error} = await supabaseClient
+      .from("school_members")
+      .select("role")
+      .eq("school_id", SCHOOL_ID)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if(error) throw new Error("We couldn't verify your school account. Please check the school membership permissions in Supabase.");
+    const role = roleLabel(membership?.role || user.app_metadata?.role);
+    if(!role) throw new Error("This login does not have an active role in this school. Please contact your school administrator.");
+    const meta = user.user_metadata || {};
+    return {
+      id:user.id,
+      name:String(meta.full_name || meta.name || username || user.email || "School user"),
+      username:String(username || meta.username || user.email || ""),
+      role,
+      studentId:String(meta.student_id || meta.studentId || ""),
+      title:String(meta.title || "")
+    };
+  }
+  async function finishLogin(user, username){
+    const account = await buildAccount(user, username);
+    state.currentUser = account;
+    loginScreen.classList.add("hidden");
+    appScreen.classList.remove("hidden");
+    setupRoleNav();
+    go(staffRole() ? "dashboard" : "studenthome");
+    syncSignedInUserDisplay?.();
+  }
+  async function restoreSession(){
+    const {data, error} = await supabaseClient.auth.getSession();
+    if(error || !data?.session) return;
+    try {
+      await finishLogin(data.session.user, data.session.user.user_metadata?.username || data.session.user.email || "");
+    } catch(e) {
+      await supabaseClient.auth.signOut();
+      showSignedOut(e.message);
+    }
+  }
+
+  document.getElementById("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    errorBox.textContent = "";
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    if(!username || !password) return;
+    submitButton.disabled = true;
+    submitButton.textContent = "Signing in…";
+    try {
+      const {data, error} = await supabaseClient.functions.invoke("username-login", {
+        body:{username, password}
+      });
+      if(error) throw error;
+      // The Edge Function should return the Supabase Auth session from
+      // signInWithPassword. Accept either {session:{...}} or the session itself.
+      const session = data?.session || (data?.access_token && data?.refresh_token ? data : null);
+      if(!session?.access_token || !session?.refresh_token) {
+        throw new Error(data?.error || "The login service did not return a valid sign-in session. Please check the username-login Edge Function response.");
+      }
+      const {data: sessionData, error: sessionError} = await supabaseClient.auth.setSession({
+        access_token:session.access_token,
+        refresh_token:session.refresh_token
+      });
+      if(sessionError) throw sessionError;
+      await finishLogin(sessionData.user || session.user || data.user, username);
+    } catch(error) {
+      console.error("Supabase login failed:", error);
+      showSignedOut(error.message || "Unable to sign in. Check your details and try again.");
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Log in →";
+    }
+  }, true);
+
+  document.getElementById("logoutBtn").addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    await supabaseClient.auth.signOut();
+    document.getElementById("password").value = "";
+    showSignedOut("");
+  }, true);
+
+  // A stored prototype username is never sufficient to restore a signed-in state.
+  restoreSession();
+})();
+
 </script>
 </body>
 </html>
