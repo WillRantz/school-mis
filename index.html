@@ -1447,7 +1447,7 @@ setInterval(()=>{
 // Cloud-backed account creation replaces the prototype's browser-only password storage.
 renderUsers = function(){
   $("content").innerHTML = pageHead("Users & roles","Create and manage secure school accounts.",'<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>') +
-    '<div class="notice" style="margin-bottom:16px">Accounts are loaded from Supabase. Teacher, student and parent accounts can be created here. Administrator and Staff account changes remain restricted.</div><div class="panel" style="margin-bottom:16px"><div class="panel-body"><h3>Import this browser’s saved school data</h3><p class="muted">This copies classes, students, behaviour, attendance, lessons, assignments and points settings from this browser into the shared Supabase database. It does not copy passwords or user accounts. Run it from the computer that has the school data you want to keep.</p><button class="btn btn-outline" id="migrateCloudDataBtn" onclick="migrateCloudDataFromThisBrowser()">Import saved data to Supabase</button><div id="cloudMigrationResult" class="muted" style="margin-top:10px"></div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody id="cloudAccountRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="panel-body"><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user&#39;s password</button></div></div>';
+    '<div class="notice" style="margin-bottom:16px">Accounts are loaded from Supabase. Teacher, student and parent accounts can be created here. Administrator account changes remain restricted. Only the cloud-ready core modules are enabled; private messages, alerts, pastoral records, calendar, detentions, cover, audit and permissions are temporarily hidden until their shared database tables and access rules are ready.</div><div class="panel" style="margin-bottom:16px"><div class="panel-body"><h3>Import this browser’s saved school data</h3><p class="muted">This copies classes, students, behaviour, attendance, lessons, assignments and points settings from this browser into the shared Supabase database. It does not copy passwords or user accounts. Run it from the computer that has the school data you want to keep.</p><button class="btn btn-outline" id="migrateCloudDataBtn" onclick="migrateCloudDataFromThisBrowser()">Import saved data to Supabase</button><div id="cloudMigrationResult" class="muted" style="margin-top:10px"></div></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody id="cloudAccountRows"><tr><td colspan="4">Loading accounts…</td></tr></tbody></table></div><div class="panel-body"><button class="btn btn-outline" onclick="resetCloudUserPassword()">Reset a user&#39;s password</button></div></div>';
   window.ArbormisCloud.listAccounts().then(accounts=>{
     const target=$("cloudAccountRows");
     if(!target||state.currentPage!=="users")return;
@@ -1534,6 +1534,17 @@ console.log("Supabase client initialised.");
 </script>
 <script src="./supabase/mis-data-client.js"></script>
 <script>
+// Hide modules that still store records only in this browser. They will be
+// re-enabled after their own shared tables and role policies are implemented.
+const _setupRoleNavCloudCore = setupRoleNav;
+setupRoleNav = function(){
+  _setupRoleNavCloudCore();
+  const notCloudReady = new Set(["alerts","messages","pastoral","calendar","detentions","cover","audit","permissions","parentportal"]);
+  document.querySelectorAll(".nav-btn").forEach(button=>{
+    if(notCloudReady.has(button.dataset.page)) button.classList.add("hidden");
+  });
+};
+
 // Real Supabase Auth: usernames are resolved server-side by the username-login
 // Edge Function. No browser-stored password or demo account is used to sign in.
 (function installSupabaseAuthentication(){
