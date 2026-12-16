@@ -213,6 +213,90 @@
     return data;
   }
 
+  async function saveLesson(lesson, cloudClassId) {
+    await requireSession();
+    const user = (await client.auth.getUser()).data.user;
+    const payload = {
+      school_id: SCHOOL_ID,
+      legacy_id: lesson.id == null ? null : String(lesson.id),
+      class_id: cloudClassId,
+      teacher_user_id: user?.id || null,
+      title: String(lesson.title || "Lesson").trim(),
+      subject: lesson.subject || null,
+      lesson_date: lesson.date || new Date().toISOString().slice(0, 10),
+      details: lesson.details || null
+    };
+    const { data, error } = await client.from("mis_lessons")
+      .upsert(payload, { onConflict: "school_id,legacy_id" }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function saveAssignment(assignment, targets) {
+    await requireSession();
+    const user = (await client.auth.getUser()).data.user;
+    const payload = {
+      school_id: SCHOOL_ID,
+      legacy_id: assignment.id == null ? null : String(assignment.id),
+      class_id: targets?.classId || null,
+      student_id: targets?.studentId || null,
+      created_by: user?.id || null,
+      title: String(assignment.title || "Assignment").trim(),
+      subject: assignment.subject || null,
+      due_date: assignment.dueDate || null,
+      details: assignment.details || assignment.comment || null,
+      completed: Boolean(assignment.completed)
+    };
+    if (!payload.class_id && !payload.student_id) {
+      throw new Error("Choose a class or student for this assignment.");
+    }
+    const { data, error } = await client.from("mis_assignments")
+      .upsert(payload, { onConflict: "school_id,legacy_id" }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function saveSubmission(assignmentId, studentId, response, completed) {
+    await requireSession();
+    const user = (await client.auth.getUser()).data.user;
+    const { data: link, error: linkError } = await client.from("mis_student_users")
+      .select("student_id").eq("user_id", user.id).eq("student_id", studentId).maybeSingle();
+    if (linkError || !link) throw new Error("This student account is not linked to the selected student.");
+    const { data, error } = await client.from("mis_assignment_submissions").upsert({
+      assignment_id: assignmentId,
+      student_id: studentId,
+      response: response || null,
+      completed: Boolean(completed),
+      submitted_at: new Date().toISOString()
+    }, { onConflict: "assignment_id,student_id" }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function createNotice(notice) {
+    await requireSession();
+    const user = (await client.auth.getUser()).data.user;
+    const { data, error } = await client.from("mis_school_notices").insert({
+      school_id: SCHOOL_ID,
+      created_by: user.id,
+      title: String(notice?.title || "").trim(),
+      body: String(notice?.body || "").trim(),
+      audience: ["all", "staff", "students", "parents"].includes(notice?.audience) ? notice.audience : "all",
+      published: Boolean(notice?.published)
+    }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function resetAccountPassword(username, password) {
+    await requireSession();
+    const { data, error } = await client.functions.invoke("admin-reset-account", {
+      body: { school_id: SCHOOL_ID, username: String(username || "").trim(), password: String(password || "") }
+    });
+    if (error || !data?.message) throw new Error(data?.error || error?.message || "Password could not be reset.");
+    return data;
+  }
+
   async function saveSettings(values) {
     await requireSession();
     const user = (await client.auth.getUser()).data.user;
@@ -464,6 +548,11 @@
     loadWorkspace,
     addBehaviour,
     saveAttendance,
+    saveLesson,
+    saveAssignment,
+    saveSubmission,
+    createNotice,
+    resetAccountPassword,
     saveSettings,
     migrateLocalData,
     createAccount
