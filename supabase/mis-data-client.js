@@ -523,12 +523,29 @@
       password: String(details?.password || ""),
       role: String(details?.role || "").toLowerCase()
     };
-    if (Array.isArray(details?.studentIds)) payload.student_ids = details.studentIds;
-    if (Array.isArray(details?.classIds)) payload.class_ids = details.classIds;
+    const localStudentIds = Array.isArray(details?.studentIds) ? details.studentIds.map(String) : [];
+    if (localStudentIds.length) {
+      const { data: students, error } = await client.from("mis_students")
+        .select("id,local_student_id").eq("school_id", SCHOOL_ID).in("local_student_id", localStudentIds);
+      if (error || !students || students.length !== new Set(localStudentIds).size) {
+        throw new Error("One or more selected students have not been migrated to the shared school database yet.");
+      }
+      payload.student_ids = students.map((student) => student.id);
+    }
+    const classNames = Array.isArray(details?.classNames) ? details.classNames.map(String) : [];
+    const suppliedClassIds = Array.isArray(details?.classIds) ? details.classIds.map(String) : [];
+    if (classNames.length) {
+      const { data: classes, error } = await client.from("mis_classes")
+        .select("id,name").eq("school_id", SCHOOL_ID).in("name", classNames);
+      if (error || !classes || classes.length !== new Set(classNames).size) {
+        throw new Error("One or more selected classes have not been migrated to the shared school database yet.");
+      }
+      payload.class_ids = classes.map((item) => item.id);
+    } else if (suppliedClassIds.length) {
+      payload.class_ids = suppliedClassIds;
+    }
 
-    const { data, error } = await client.functions.invoke("admin-create-account", {
-      body: payload
-    });
+    const { data, error } = await client.functions.invoke("admin-create-account", { body: payload });
     if (error || !data?.user_id) {
       throw new Error(data?.error || error?.message || "Account could not be created.");
     }
