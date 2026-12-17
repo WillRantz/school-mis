@@ -1939,7 +1939,10 @@ console.log("Supabase client initialised.");
       }
     }
   }
-  window.schoolMISSaveCloud = pushCloud;
+  window.schoolMISSaveCloud = async function(){
+    while(syncing) await new Promise(resolve => setTimeout(resolve,100));
+    return await pushCloud();
+  };
 
   function schedulePush(){
     if(!ready) return;
