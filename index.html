@@ -1772,7 +1772,7 @@ console.log("Supabase client initialised.");
     if(cloudData && cloudData.pointReasons) merged.pointReasons = cloudData.pointReasons;
     return merged;
   }
-  function applyCloudData(cloudData){
+  function applyCloudData(cloudData, redraw = true){
     const incoming = cloudData && typeof cloudData === "object" && !Array.isArray(cloudData) ? {...cloudData} : {};
     delete incoming.__syncClientId;
     const current = localObject();
@@ -1787,7 +1787,8 @@ console.log("Supabase client initialised.");
       localStorage.removeItem(LOCAL_REASONS_KEY);
     }
     if(typeof loadData === "function") loadData();
-    if(typeof render === "function" && state && state.currentUser) render();
+    // Realtime updates must never redraw the page: that steals focus from inputs.
+    if(redraw && typeof render === "function" && state && state.currentUser) render();
   }
   async function pushCloud(){
     if(!ready) return false;
@@ -1878,9 +1879,10 @@ console.log("Supabase client initialised.");
           if(!next || !next.data || next.data.__syncClientId === CLIENT_ID) return;
           if(saveTimer) return; // A local edit is already queued; it will be saved immediately afterwards.
           backupLocal();
-          applyCloudData(next.data);
+          applyCloudData(next.data, false);
           lastCloudUpdatedAt = next.updated_at || null;
-          setStatus("Updated from another device", "#168452");
+          // Keep the status calm; receiving another device's save is still a successful sync.
+          setStatus("Synced to school", "#168452");
         })
         .subscribe(status => {
           if(status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStatus("Live updates unavailable", "#b45309");
