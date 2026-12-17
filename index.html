@@ -1939,6 +1939,8 @@ console.log("Supabase client initialised.");
       }
     }
   }
+  window.schoolMISSaveCloud = pushCloud;
+
   function schedulePush(){
     if(!ready) return;
     setStatus("Changes waiting to sync…", "#a16207");
@@ -2054,5 +2056,32 @@ console.log("Supabase client initialised.");
 })();
 </script>
 
+
+<script>
+// Behaviour points must be confirmed in the shared database before reporting success.
+(function(){
+  const previousSubmitAward = submitAward;
+  submitAward = async function(event){
+    const beforeCount = Array.isArray(state.entries) ? state.entries.length : 0;
+    previousSubmitAward(event);
+    const afterCount = Array.isArray(state.entries) ? state.entries.length : 0;
+    if(afterCount <= beforeCount) return;
+    const button = document.querySelector('#awardForm button[type="submit"]');
+    if(button){button.disabled=true;button.textContent="Confirming school save…";}
+    try{
+      if(typeof window.schoolMISSaveCloud !== "function") throw new Error("The school database sync is not ready.");
+      const saved = await window.schoolMISSaveCloud();
+      if(!saved) throw new Error("The school database did not confirm the points. They remain on this device; please do not close the page yet.");
+      showToast(`Points saved to the school database for ${afterCount-beforeCount} student(s).`);
+    }catch(error){
+      console.error("Behaviour points cloud save was not confirmed:",error);
+      showToast(error.message || "Points were not confirmed in the school database. Please keep this page open.");
+    }finally{
+      const currentButton=document.querySelector('#awardForm button[type="submit"]');
+      if(currentButton){currentButton.disabled=false;currentButton.textContent="Save behaviour entry";}
+    }
+  };
+})();
+</script>
 </body>
 </html>
