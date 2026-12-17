@@ -307,7 +307,7 @@ function renderUsers(){
  $("content").innerHTML=pageHead("Users & roles","Create individual accounts with unique usernames and passwords. Admin access required.",`<button class="btn btn-primary" onclick="openUserModal()">＋ Add user</button>`)+
  `<div class="notice" style="margin-bottom:16px">Prototype limitation: accounts and passwords are stored in this browser only and are not secure authentication. Do not use real pupil data or real passwords here. A production MIS needs server-side accounts, hashed passwords, access controls and audit logs.</div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Linked student</th><th>Actions</th></tr></thead><tbody>${state.accounts.map((a,i)=>`<tr><td>${esc(a.name)}</td><td>${esc(a.username)}</td><td><span class="pill pill-blue">${esc(a.role)}</span></td><td>${esc(a.studentId||"—")}</td><td>${a.username!=="admin"?`<button class="btn btn-outline btn-sm" onclick="resetUserPassword(${i})">Reset password</button> <button class="btn btn-red btn-sm" onclick="deleteUser(${i})">Remove</button>`:"Built-in demo admin"}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
-function openUserModal(){openModal("Add account",`<div class="form-grid"><div class="field"><label>Full name *</label><input id="uName" required></div><div class="field"><label>Username *</label><input id="uUsername" required></div><div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10"></div><div class="field"><label>Role *</label><select id="uRole"><option>Teacher</option><option>Student</option></select></div><div class="field span-2"><label>Link student record (for student role)</label><select id="uStudent"><option value="">No linked student</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)}</option>`).join("")}</select></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);}
+function openUserModal(){openModal("Add account",`<div class="form-grid"><div class="field"><label>Full name *</label><input id="uName" required></div><div class="field"><label>Username *</label><input id="uUsername" required></div><div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10"></div><div class="field"><label>Role *</label><select id="uRole"><option>Teacher</option><option>Student</option><option>Admin</option></select></div><div class="field span-2"><label>Link student record (for student role)</label><select id="uStudent"><option value="">No linked student</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)}</option>`).join("")}</select></div></div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);}
 async function saveUser(){
  const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
  if(!name||!username||password.length<10)return showToast("Enter a name, username and password of at least 10 characters.");
@@ -835,7 +835,7 @@ openUserModal=function(){
     <div class="field"><label>Full name *</label><input id="uName" required autocomplete="off"></div>
     <div class="field"><label>Username *</label><input id="uUsername" required autocomplete="off"></div>
     <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10" autocomplete="new-password"></div>
-    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option></select></div>
+    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option><option value="Admin">Admin</option></select></div>
     <div class="field span-2" id="uStudentField"><label id="uStudentLabel">Link student record</label><select id="uStudent"><option value="">Choose a student…</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)} · ${esc(s.className)}</option>`).join("")}</select><small class="muted" id="uStudentHelp">Student and parent accounts must be linked to a student record. A parent can be linked to a student who already has their own student login.</small></div>
   </div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);
   updateAccountLinkField();
@@ -1296,7 +1296,7 @@ openUserModal=function(){
     <div class="field"><label>Full name *</label><input id="uName" required autocomplete="off"></div>
     <div class="field"><label>Username *</label><input id="uUsername" required autocomplete="off"></div>
     <div class="field"><label>Password *</label><input id="uPassword" type="password" required minlength="10" autocomplete="new-password"></div>
-    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option></select></div>
+    <div class="field"><label>Account type *</label><select id="uRole" onchange="updateAccountLinkField()"><option value="Teacher">Teacher</option><option value="Student">Student</option><option value="Admin">Admin</option></select></div>
     <div class="field" id="uTitleField"><label>Staff title *</label><select id="uTitle"><option>Mr</option><option>Mrs</option><option>Miss</option></select></div>
     <div class="field span-2" id="uStudentField"><label id="uStudentLabel">Link student record</label><select id="uStudent"><option value="">Choose a student…</option>${state.students.map(s=>`<option value="${esc(s.id)}">${esc(s.first+" "+s.last)} · ${esc(s.id)} · ${esc(s.className)}</option>`).join("")}</select><small class="muted" id="uStudentHelp">Student and parent accounts must be linked to a student record. A parent can be linked to a student who already has their own student login.</small></div>
   </div>`,`<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveUser()">Create account</button>`);
@@ -1310,7 +1310,7 @@ updateAccountLinkField=function(){
   sel.required=linkedRequired;
   label.textContent=role==="Parent"?"Link to their child *":"Link student record *";
   help.textContent=role==="Parent"?"Choose the child this parent or carer is allowed to view. Multiple parent accounts can link to the same student.":"Student accounts must be linked to a student record.";
-  if(titleField)titleField.classList.toggle("hidden",role!=="Teacher");
+  if(titleField)titleField.classList.toggle("hidden",role!=="Teacher"&&role!=="Admin");
 };
 saveUser=async function(){
   const name=$("uName").value.trim(),username=$("uUsername").value.trim(),password=$("uPassword").value,role=$("uRole").value,studentId=$("uStudent").value;
@@ -1678,5 +1678,263 @@ console.log("Supabase client initialised.");
 })();
 
 </script>
+
+<!-- Shared school data sync: staff devices use Supabase as the source of truth. -->
+<script>
+(function installSchoolDataSync(){
+  const SCHOOL_ID = "1c78dfe0-364a-4422-9614-91646f873035";
+  const LOCAL_DATA_KEY = "schoolMISPrototype";
+  const LOCAL_REASONS_KEY = "schoolMISPointReasons";
+  const BACKUP_DATA_KEY = "schoolMISPrototype_backup_before_cloud_sync";
+  const BACKUP_REASONS_KEY = "schoolMISPointReasons_backup_before_cloud_sync";
+  const CLIENT_ID = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("client-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+  let ready = false;
+  let syncing = false;
+  let pushAgain = false;
+  let saveTimer = null;
+  let channel = null;
+  let lastCloudUpdatedAt = null;
+  let lastErrorToastAt = 0;
+
+  function syncBadge(){
+    let el = document.getElementById("schoolCloudSyncStatus");
+    if(!el){
+      const host = document.querySelector(".top-actions");
+      if(!host) return null;
+      el = document.createElement("span");
+      el.id = "schoolCloudSyncStatus";
+      el.style.cssText = "font-size:11px;color:#64748b;white-space:nowrap;padding:5px 8px;border-radius:8px;background:#f1f5f9";
+      host.insertBefore(el, host.firstChild);
+    }
+    return el;
+  }
+  function setStatus(message, color){
+    const el = syncBadge();
+    if(el){el.textContent = message; if(color) el.style.color = color;}
+  }
+  function localObject(){
+    try{
+      const value = JSON.parse(localStorage.getItem(LOCAL_DATA_KEY) || "{}");
+      return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    }catch(_){return {};}
+  }
+  function localReasons(){
+    try{
+      const value = JSON.parse(localStorage.getItem(LOCAL_REASONS_KEY) || "null");
+      if(value && Array.isArray(value.positive) && Array.isArray(value.negative)) return value;
+    }catch(_){}
+    return null;
+  }
+  function cloudPayload(){
+    const data = localObject();
+    // Read the live feature arrays as well as the stored object, so communication
+    // records cannot be missed if another save wrapper runs at the same time.
+    ["alerts","notices","privateMessages","schoolEvents","pastoralCases","detentions","coverAssignments","attendance","assignments","students","entries","lessons","levels","classes","years","auditLog","permissionConfig"].forEach(key => {
+      if (typeof state !== "undefined" && state[key] !== undefined) data[key] = state[key];
+    });
+    // Account objects historically contained demo passwords. Never upload them.
+    delete data.accounts;
+    delete data.currentUser;
+    const reasons = localReasons();
+    if(reasons) data.pointReasons = reasons;
+    data.__syncClientId = CLIENT_ID;
+    return data;
+  }
+  function backupLocal(){
+    if(localStorage.getItem(BACKUP_DATA_KEY) === null){
+      const current = localStorage.getItem(LOCAL_DATA_KEY);
+      if(current !== null) localStorage.setItem(BACKUP_DATA_KEY, current);
+    }
+    if(localStorage.getItem(BACKUP_REASONS_KEY) === null){
+      const current = localStorage.getItem(LOCAL_REASONS_KEY);
+      if(current !== null) localStorage.setItem(BACKUP_REASONS_KEY, current);
+    }
+  }
+  function mergeLocalIntoCloud(cloudData, localData){
+    function mergeValue(cloudValue, localValue){
+      if(Array.isArray(cloudValue) && Array.isArray(localValue)){
+        const out = cloudValue.slice();
+        const seen = new Set(out.map(item => item && typeof item === "object" && item.id !== undefined ? "id:" + item.id : "json:" + JSON.stringify(item)));
+        localValue.forEach(item => {
+          const key = item && typeof item === "object" && item.id !== undefined ? "id:" + item.id : "json:" + JSON.stringify(item);
+          if(!seen.has(key)){seen.add(key);out.push(item);}
+        });
+        return out;
+      }
+      if(cloudValue && localValue && typeof cloudValue === "object" && typeof localValue === "object" && !Array.isArray(cloudValue) && !Array.isArray(localValue)){
+        const out = {...cloudValue};
+        Object.keys(localValue).forEach(key => {out[key] = key in out ? mergeValue(out[key], localValue[key]) : localValue[key];});
+        return out;
+      }
+      return cloudValue === undefined ? localValue : cloudValue;
+    }
+    const merged = mergeValue(cloudData || {}, localData || {});
+    if(cloudData && cloudData.pointReasons) merged.pointReasons = cloudData.pointReasons;
+    return merged;
+  }
+  function applyCloudData(cloudData){
+    const incoming = cloudData && typeof cloudData === "object" && !Array.isArray(cloudData) ? {...cloudData} : {};
+    delete incoming.__syncClientId;
+    const current = localObject();
+    // Account lists stay local; no account/password data is transferred.
+    if(Array.isArray(current.accounts)) incoming.accounts = current.accounts;
+    const reasons = incoming.pointReasons;
+    delete incoming.pointReasons;
+    localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(incoming));
+    if(reasons && Array.isArray(reasons.positive) && Array.isArray(reasons.negative)){
+      localStorage.setItem(LOCAL_REASONS_KEY, JSON.stringify(reasons));
+    }else{
+      localStorage.removeItem(LOCAL_REASONS_KEY);
+    }
+    if(typeof loadData === "function") loadData();
+    if(typeof render === "function" && state && state.currentUser) render();
+  }
+  async function pushCloud(){
+    if(!ready) return false;
+    if(syncing){pushAgain = true; return false;}
+    syncing = true;
+    setStatus("Saving to school…", "#a16207");
+    try{
+      const payload = cloudPayload();
+      const {error} = await supabaseClient.from("school_shared_data").upsert(
+        {school_id:SCHOOL_ID, data:payload},
+        {onConflict:"school_id"}
+      );
+      if(error) throw error;
+      lastCloudUpdatedAt = new Date().toISOString();
+      setStatus("Synced to school", "#168452");
+      return true;
+    }catch(error){
+      console.error("School data sync failed:", error);
+      setStatus("Sync failed — saved on this device", "#b45309");
+      const now = Date.now();
+      if(now - lastErrorToastAt > 30000 && typeof showToast === "function"){
+        lastErrorToastAt = now;
+        showToast("Your changes are saved on this device, but could not reach the school database. Check your connection and sign in again.");
+      }
+      return false;
+    }finally{
+      syncing = false;
+      if(pushAgain && ready){
+        pushAgain = false;
+        setTimeout(() => pushCloud(), 0);
+      }
+    }
+  }
+  function schedulePush(){
+    if(!ready) return;
+    setStatus("Changes waiting to sync…", "#a16207");
+    if(saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      pushCloud();
+    }, 700);
+  }
+  async function startCloudSync(){
+    if(ready || !state || !state.currentUser || !["Admin","Teacher","Staff"].includes(state.currentUser.role)) return;
+    ready = true;
+    backupLocal();
+    setStatus("Connecting…", "#64748b");
+    try{
+      const {data:row,error} = await supabaseClient.from("school_shared_data")
+        .select("data,updated_at")
+        .eq("school_id", SCHOOL_ID)
+        .maybeSingle();
+      if(error) throw error;
+      const cloudData = row && row.data && typeof row.data === "object" ? row.data : {};
+      const cloudHasData = Object.keys(cloudData).some(key => key !== "__syncClientId");
+      if(cloudHasData){
+        if(localStorage.getItem("schoolMISCloudMergeDone") !== "yes"){
+          const localData = cloudPayload();
+          delete localData.__syncClientId;
+          const mergedData = mergeLocalIntoCloud(cloudData, localData);
+          const changed = JSON.stringify(mergedData) !== JSON.stringify(cloudData);
+          if(changed){
+            mergedData.__syncClientId = CLIENT_ID;
+            const {error:mergeError} = await supabaseClient.from("school_shared_data").upsert(
+              {school_id:SCHOOL_ID, data:mergedData},
+              {onConflict:"school_id"}
+            );
+            if(mergeError) throw mergeError;
+          }
+          localStorage.setItem("schoolMISCloudMergeDone","yes");
+          applyCloudData(mergedData);
+        }else{
+          applyCloudData(cloudData);
+        }
+        lastCloudUpdatedAt = row.updated_at || null;
+        setStatus("Synced to school", "#168452");
+      }else{
+        // First staff device safely seeds the empty shared row from its existing browser data.
+        const uploaded = await pushCloud();
+        if(!uploaded) throw new Error("The first upload to the school database did not complete.");
+        localStorage.setItem("schoolMISCloudMergeDone","yes");
+        setStatus("Your existing records are now in the school database", "#168452");
+      }
+      if(channel) await supabaseClient.removeChannel(channel);
+      channel = supabaseClient.channel("school-shared-data-" + SCHOOL_ID)
+        .on("postgres_changes", {event:"UPDATE",schema:"public",table:"school_shared_data",filter:"school_id=eq." + SCHOOL_ID}, payload => {
+          const next = payload.new;
+          if(!next || !next.data || next.data.__syncClientId === CLIENT_ID) return;
+          if(saveTimer) return; // A local edit is already queued; it will be saved immediately afterwards.
+          backupLocal();
+          applyCloudData(next.data);
+          lastCloudUpdatedAt = next.updated_at || null;
+          setStatus("Updated from another device", "#168452");
+        })
+        .subscribe(status => {
+          if(status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStatus("Live updates unavailable", "#b45309");
+        });
+    }catch(error){
+      console.error("Could not start school data sync:", error);
+      ready = false;
+      setStatus("Not connected to school database", "#b45309");
+      if(typeof showToast === "function") showToast("The school database could not be opened. Your existing browser records have been left untouched.");
+    }
+  }
+
+  // Every existing saveData override continues to save locally; this adds cloud sync.
+  const previousSaveData = saveData;
+  saveData = function(){
+    const result = previousSaveData.apply(this, arguments);
+    schedulePush();
+    return result;
+  };
+  const previousSavePointReasons = savePointReasons;
+  if(typeof previousSavePointReasons === "function"){
+    savePointReasons = function(){
+      const result = previousSavePointReasons.apply(this, arguments);
+      schedulePush();
+      return result;
+    };
+  }
+  const previousResetPointReasons = resetPointReasons;
+  if(typeof previousResetPointReasons === "function"){
+    resetPointReasons = function(){
+      const result = previousResetPointReasons.apply(this, arguments);
+      schedulePush();
+      return result;
+    };
+  }
+  // Login and restored sessions both pass through go() after the user is verified.
+  const previousGo = go;
+  go = function(page){
+    const result = previousGo.apply(this, arguments);
+    if(state && state.currentUser) startCloudSync();
+    return result;
+  };
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if(event === "SIGNED_OUT"){
+      ready = false;
+      if(saveTimer) clearTimeout(saveTimer);
+      if(channel){supabaseClient.removeChannel(channel);channel=null;}
+      setStatus("Signed out", "#64748b");
+    }else if(session && state && state.currentUser){
+      startCloudSync();
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
