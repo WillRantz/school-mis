@@ -1886,8 +1886,8 @@ console.log("Supabase client initialised.");
         lastCloudUpdatedAt = update.updated_at || null;
         setStatus("Updated from another device", "#168452");
       }
-      document.addEventListener("focusout", () => setTimeout(applyPendingRemoteUpdate, 250), true);
-      document.addEventListener("pointerdown", () => setTimeout(applyPendingRemoteUpdate, 0), true);
+      // Do not redraw the page automatically when another device changes school data.
+      // Keep the incoming update pending so buttons, forms and unsaved typing are never interrupted.
       channel = supabaseClient.channel("school-shared-data-" + SCHOOL_ID)
         .on("postgres_changes", {event:"UPDATE",schema:"public",table:"school_shared_data",filter:"school_id=eq." + SCHOOL_ID}, payload => {
           const next = payload.new;
@@ -1899,11 +1899,8 @@ console.log("Supabase client initialised.");
           delete current.__syncClientId;
           if(JSON.stringify(incoming) === JSON.stringify(current)) return;
           pendingRemoteUpdate = {data:next.data,updated_at:next.updated_at};
-          if(userIsEditing()){
-            setStatus("School update waiting until you finish editing", "#a16207");
-            return;
-          }
-          applyPendingRemoteUpdate();
+          setStatus("Another device has updates — they will load next time you refresh", "#a16207");
+          return;
         })
         .subscribe(status => {
           if(status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStatus("Live updates unavailable", "#b45309");
