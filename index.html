@@ -1690,6 +1690,7 @@ console.log("Supabase client initialised.");
   const CLIENT_ID = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("client-" + Date.now() + "-" + Math.random().toString(36).slice(2));
   let ready = false;
   let syncing = false;
+  let pushAgain = false;
   let saveTimer = null;
   let channel = null;
   let lastCloudUpdatedAt = null;
@@ -1726,6 +1727,11 @@ console.log("Supabase client initialised.");
   }
   function cloudPayload(){
     const data = localObject();
+    // Read the live feature arrays as well as the stored object, so communication
+    // records cannot be missed if another save wrapper runs at the same time.
+    ["alerts","notices","privateMessages","schoolEvents","pastoralCases","detentions","coverAssignments","attendance","assignments","students","entries","lessons","levels","classes","years","auditLog","permissionConfig"].forEach(key => {
+      if (typeof state !== "undefined" && state[key] !== undefined) data[key] = state[key];
+    });
     // Account objects historically contained demo passwords. Never upload them.
     delete data.accounts;
     delete data.currentUser;
@@ -1784,7 +1790,8 @@ console.log("Supabase client initialised.");
     if(typeof render === "function" && state && state.currentUser) render();
   }
   async function pushCloud(){
-    if(!ready || syncing) return;
+    if(!ready) return false;
+    if(syncing){pushAgain = true; return false;}
     syncing = true;
     setStatus("Saving to school…", "#a16207");
     try{
@@ -1808,13 +1815,20 @@ console.log("Supabase client initialised.");
       return false;
     }finally{
       syncing = false;
+      if(pushAgain && ready){
+        pushAgain = false;
+        setTimeout(() => pushCloud(), 0);
+      }
     }
   }
   function schedulePush(){
     if(!ready) return;
     setStatus("Changes waiting to sync…", "#a16207");
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(pushCloud, 700);
+    if(saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      pushCloud();
+    }, 700);
   }
   async function startCloudSync(){
     if(ready || !state || !state.currentUser || !["Admin","Teacher","Staff"].includes(state.currentUser.role)) return;
