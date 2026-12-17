@@ -1940,8 +1940,22 @@ console.log("Supabase client initialised.");
     }
   }
   window.schoolMISSaveCloud = async function(){
+    if(!ready){
+      if(!state || !state.currentUser) throw new Error("You are not signed in to the school MIS.");
+      await startCloudSync();
+    }
+    if(!ready) throw new Error("The school database connection is not ready. Check the sync status at the top of the page.");
+    if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
     while(syncing) await new Promise(resolve => setTimeout(resolve,100));
-    return await pushCloud();
+    const expected = Array.isArray(state.entries) ? state.entries.map(e=>e.id) : [];
+    const ok = await pushCloud();
+    if(!ok) throw new Error("Supabase rejected the save. Check the sync status at the top of the page.");
+    const {data:row,error} = await supabaseClient.from("school_shared_data").select("data").eq("school_id",SCHOOL_ID).single();
+    if(error) throw error;
+    const stored = Array.isArray(row?.data?.entries) ? row.data.entries : [];
+    const missing = expected.filter(id=>!stored.some(e=>String(e.id)===String(id)));
+    if(missing.length) throw new Error("The database did not confirm all behaviour entries. Missing "+missing.length+" record(s).");
+    return true;
   };
 
   function schedulePush(){
