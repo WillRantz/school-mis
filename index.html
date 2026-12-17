@@ -1695,6 +1695,7 @@ console.log("Supabase client initialised.");
   let channel = null;
   let lastCloudUpdatedAt = null;
   let lastErrorToastAt = 0;
+  let hasSyncedSuccessfully = false;
 
   function syncBadge(){
     let el = document.getElementById("schoolCloudSyncStatus");
@@ -1709,6 +1710,10 @@ console.log("Supabase client initialised.");
     return el;
   }
   function setStatus(message, color){
+    // Once connected, keep the badge calm while background saves run.
+    // Only a genuine sync error or connection loss should change the status.
+    if(hasSyncedSuccessfully && (message === "Saving to school…" || message === "Changes waiting to sync…")) return;
+    if(message === "Synced to school") hasSyncedSuccessfully = true;
     const el = syncBadge();
     if(el){el.textContent = message; if(color) el.style.color = color;}
   }
