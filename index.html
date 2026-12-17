@@ -357,31 +357,63 @@ function toggleAssignment(id){if(!staffRole())return;const a=state.assignments.f
 
 async function createBulkStudentLogins(){
  if(!isAdmin())return showToast("Administrator access required.");
- const pupils=state.students.filter(s=>/^ST2\d{3}$/.test(s.id));
- const existing=new Set((state.accounts||[]).map(a=>a.studentId).filter(Boolean));
- const todo=pupils.filter(s=>!existing.has(s.id));
- if(!todo.length)return showToast("No pupil logins are missing from this browser.");
- if(!confirm(`Create Supabase logins for ${todo.length} pupils? Each password will be their form and full name, as requested.`))return;
+ const pupils=state.students.filter(s=>/^ST2\\d{3}$/.test(String(s.id||"")));
+ if(!pupils.length)return showToast("No generated pupil records were found. Refresh the page and try again.");
+ if(!confirm(`Check and create Supabase logins for all ${pupils.length} generated pupils? Existing accounts will be safely skipped.`))return;
  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
  if(sessionError||!sessionData.session)return showToast("Please sign in again as an administrator.");
- let made=0,failed=[];
- for(let i=0;i<todo.length;i++){
-  const s=todo[i],username=(s.first[0]+"."+s.last).toLowerCase().replace(/[^a-z0-9._-]/g,"");
-  const compact=(s.first+s.last).toLowerCase().replace(/[^a-z0-9]/g,"");
-  const password=`${s.className}-${compact}-pass`;
-  try{
-   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{school_id:"1c78dfe0-364a-4422-9614-91646f873035",name:s.first+" "+s.last,username,password,role:"student",student_id:s.id}});
-   if(error||!data?.user_id)throw new Error(data?.error||error?.message||"Account creation failed");
-   state.accounts=state.accounts||[];
-   state.accounts.push({name:s.first+" "+s.last,username,role:"Student",studentId:s.id});
-   made++;
-  }catch(e){failed.push({id:s.id,username,error:e.message});}
-  if((i+1)%20===0){showToast(`Creating pupil logins: ${i+1}/${todo.length} checked…`);saveData();}
+ const button=[...document.querySelectorAll("button")].find(b=>b.getAttribute("onclick")==="createBulkStudentLogins()");
+ if(button){button.disabled=true;button.textContent="Checking pupil accounts…";}
+ let created=0,already=0,failed=0,processed=0;
+ const errors=[];
+ try{
+  for(let offset=0;offset<pupils.length;offset+=40){
+   const batch=pupils.slice(offset,offset+40).map(s=>{
+    const first=String(s.first||"").trim(),last=String(s.last||"").trim();
+    const username=(first[0]+"."+last).toLowerCase().replace(/[^a-z0-9._-]/g,"");
+    const compact=(first+last).toLowerCase().replace(/[^a-z0-9]/g,"");
+    return {student_id:s.id,name:first+" "+last,username,password:`${s.className}-${compact}-pass`};
+   });
+   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{school_id:"1c78dfe0-364a-4422-9614-91646f873035",students:batch}});
+   if(error){
+    let message=data?.error||error.message||"Account service request failed.";
+    try{const response=error.context;if(response&&typeof response.clone==="function"){const body=await response.clone().json();message=body.error||message;}}catch(_){}
+    throw new Error(message);
+   }
+   if(!data||!Array.isArray(data.results))throw new Error(data?.error||"The server did not return verified account results.");
+   data.results.forEach(result=>{
+    processed++;
+    if(result.status==="created"||result.status==="already_exists"){
+     if(result.status==="created")created++;else already++;
+     const pupil=pupils.find(p=>p.id===result.student_id);
+     if(pupil){
+      state.accounts=state.accounts||[];
+      if(!state.accounts.some(a=>a.studentId===pupil.id)){
+       state.accounts.push({name:pupil.first+" "+pupil.last,username:result.username,role:"Student",studentId:pupil.id});
+      }
+     }
+    }else{
+     failed++;
+     errors.push({student_id:result.student_id,username:result.username,error:result.error||"Unknown error"});
+    }
+   });
+   if(button)button.textContent=`Checked ${processed}/${pupils.length}…`;
+   showToast(`Pupil accounts checked: ${processed}/${pupils.length}`);
+  }
+  saveData();
+  renderUsers();
+  if(failed){
+   showToast(`Finished: ${created} created, ${already} already existed, ${failed} failed. Details are in the browser console.`);
+   console.table(errors);
+  }else{
+   showToast(`Verified complete: ${created} created and ${already} already existed. All ${created+already} pupil logins are in Supabase.`);
+  }
+ }catch(error){
+  console.error("Bulk pupil account creation failed:",error);
+  showToast("Stopped after "+processed+" pupils: "+(error.message||"The account service failed.")+". Run it again safely to continue.");
+ }finally{
+  if(button){button.disabled=false;button.textContent="Create pupil logins";}
  }
- saveData();renderUsers();
- if(failed.length)showToast(`Created ${made} logins; ${failed.length} need attention. Check browser console for details.`);
- else showToast(`Successfully created all ${made} pupil logins.`);
- if(failed.length)console.table(failed);
 }
 
 function renderUsers(){
