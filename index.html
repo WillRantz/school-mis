@@ -2092,27 +2092,65 @@ console.log("Supabase client initialised.");
 
 
 <script>
-// Behaviour points must be confirmed in the shared database before reporting success.
+// Save behaviour points without clearing the form until the shared database confirms them.
 (function(){
-  const previousSubmitAward = submitAward;
+  let pendingAwardIds = null;
+
   submitAward = async function(event){
-    const beforeCount = Array.isArray(state.entries) ? state.entries.length : 0;
-    previousSubmitAward(event);
-    const afterCount = Array.isArray(state.entries) ? state.entries.length : 0;
-    if(afterCount <= beforeCount) return;
-    const button = document.querySelector('#awardForm button[type="submit"]');
-    if(button){button.disabled=true;button.textContent="Confirming school save…";}
+    event.preventDefault();
+    const form = document.getElementById("awardForm");
+    const button = form?.querySelector('button[type="submit"]');
+    if(!form || !button) return;
+
+    // If a previous upload failed, retry those same entries rather than creating duplicates.
+    if(!pendingAwardIds){
+      if(!form.reportValidity()) return;
+      const ids = Array.isArray(state.awardStudentIds) ? [...state.awardStudentIds] : [];
+      const reason = $("awardReason").value;
+      const points = Number($("awardPoints").value);
+      if(!ids.length || !reason || !Number.isFinite(points) || points < 1){
+        showToast("Choose at least one student and complete the required fields.");
+        return;
+      }
+      const type = state.awardType;
+      const level = state.awardLevel;
+      if(type === "negative" && !confirm(`Record ${points} negative point(s) for ${ids.length} selected student(s)?`)) return;
+
+      const firstId = Date.now();
+      const created = ids.map((sid,i)=>({
+        id:firstId+i,
+        studentId:sid,
+        type,
+        level,
+        points,
+        reason,
+        note:$("awardNote").value.trim(),
+        staff:$("awardStaff").value.trim(),
+        date:$("awardDate").value,
+        status:$("awardStatus").value
+      }));
+      state.entries.push(...created);
+      pendingAwardIds = created.map(entry=>entry.id);
+      saveData();
+    }
+
+    button.disabled = true;
+    button.textContent = "Confirming school save…";
     try{
-      if(typeof window.schoolMISSaveCloud !== "function") throw new Error("The school database sync is not ready.");
+      if(typeof window.schoolMISSaveCloud !== "function") throw new Error("The school database connection is not ready.");
       const saved = await window.schoolMISSaveCloud();
-      if(!saved) throw new Error("The school database did not confirm the points. They remain on this device; please do not close the page yet.");
-      showToast(`Points saved to the school database for ${afterCount-beforeCount} student(s).`);
+      if(!saved) throw new Error("The school database has not confirmed these points yet.");
+      const count = pendingAwardIds.length;
+      pendingAwardIds = null;
+      state.awardStudent = state.awardStudentIds?.[0] || "";
+      renderAward();
+      updateAwardSummary();
+      showToast(`Confirmed: behaviour points saved to the school database for ${count} student(s).`);
     }catch(error){
       console.error("Behaviour points cloud save was not confirmed:",error);
-      showToast(error.message || "Points were not confirmed in the school database. Please keep this page open.");
-    }finally{
-      const currentButton=document.querySelector('#awardForm button[type="submit"]');
-      if(currentButton){currentButton.disabled=false;currentButton.textContent="Save behaviour entry";}
+      button.disabled = false;
+      button.textContent = "Retry school save";
+      showToast((error.message || "The school database did not confirm the save.") + " Your entries are still on this device. Use Retry school save; do not submit them again.");
     }
   };
 })();
