@@ -1899,7 +1899,7 @@ console.log("Supabase client initialised.");
           delete current.__syncClientId;
           if(JSON.stringify(incoming) === JSON.stringify(current)) return;
           pendingRemoteUpdate = {data:next.data,updated_at:next.updated_at};
-          setStatus("Another device has updates — they will load next time you refresh", "#a16207");
+          setStatus("Connected to school — refresh to load other-device changes", "#168452");
           return;
         })
         .subscribe(status => {
