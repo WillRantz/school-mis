@@ -192,7 +192,11 @@ function applyStudentPicker(key){
  const ids=[...(window.activeStudentPicker?.selected||[])];
  if(key==="award"){state.awardStudentIds=ids;state.awardStudent=ids[0]||"";}else state.detentionStudentIds=ids;
  closeStudentPicker();
- if(key==="award"){renderAward();if(ids.length)updateAwardSummary();}else renderDetentions();
+ const names=ids.map(id=>student(id)).filter(s=>s&&s.first).map(s=>s.first+" "+s.last);
+ const summary=names.length?names.slice(0,2).join(", ")+(names.length>2?` +${names.length-2} more`:""):"No students selected";
+ const button=document.querySelector(`.student-picker-launch[onclick="openStudentPicker('${key}')"]`);
+ if(button&&button.firstElementChild)button.firstElementChild.textContent=summary;
+ if(key==="award"&&ids.length)updateAwardSummary();
 }
 function closeStudentPicker(){document.getElementById("studentPickerBackdrop")?.remove();window.activeStudentPicker=null;}
 
