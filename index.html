@@ -1872,35 +1872,15 @@ console.log("Supabase client initialised.");
         setStatus("Your existing records are now in the school database", "#168452");
       }
       if(channel) await supabaseClient.removeChannel(channel);
-      let pendingRemoteUpdate = null;
-      function userIsEditing(){
-        const el = document.activeElement;
-        return !!el && (el.matches("input,textarea,select") || el.isContentEditable);
-      }
-      function applyPendingRemoteUpdate(){
-        if(!pendingRemoteUpdate || userIsEditing() || saveTimer || syncing) return;
-        const update = pendingRemoteUpdate;
-        pendingRemoteUpdate = null;
-        backupLocal();
-        applyCloudData(update.data);
-        lastCloudUpdatedAt = update.updated_at || null;
-        setStatus("Updated from another device", "#168452");
-      }
-      // Do not redraw the page automatically when another device changes school data.
-      // Keep the incoming update pending so buttons, forms and unsaved typing are never interrupted.
       channel = supabaseClient.channel("school-shared-data-" + SCHOOL_ID)
         .on("postgres_changes", {event:"UPDATE",schema:"public",table:"school_shared_data",filter:"school_id=eq." + SCHOOL_ID}, payload => {
           const next = payload.new;
           if(!next || !next.data || next.data.__syncClientId === CLIENT_ID) return;
-          if(saveTimer || syncing) return; // Never replace local work while a save is in progress.
-          const incoming = {...next.data};
-          delete incoming.__syncClientId;
-          const current = localObject();
-          delete current.__syncClientId;
-          if(JSON.stringify(incoming) === JSON.stringify(current)) return;
-          pendingRemoteUpdate = {data:next.data,updated_at:next.updated_at};
-          setStatus("Connected to school — refresh to load other-device changes", "#168452");
-          return;
+          if(saveTimer) return; // A local edit is already queued; it will be saved immediately afterwards.
+          backupLocal();
+          applyCloudData(next.data);
+          lastCloudUpdatedAt = next.updated_at || null;
+          setStatus("Updated from another device", "#168452");
         })
         .subscribe(status => {
           if(status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStatus("Live updates unavailable", "#b45309");
