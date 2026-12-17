@@ -1810,6 +1810,7 @@ console.log("Supabase client initialised.");
   let lastCloudUpdatedAt = null;
   let lastErrorToastAt = 0;
   let hasSyncedSuccessfully = false;
+  let applyingCloudData = false;
 
   function syncBadge(){
     let el = document.getElementById("schoolCloudSyncStatus");
@@ -1904,7 +1905,14 @@ console.log("Supabase client initialised.");
     }else{
       localStorage.removeItem(LOCAL_REASONS_KEY);
     }
-    if(typeof loadData === "function") loadData();
+    // Loading cloud data invokes legacy loadData wrappers which call saveData().
+    // Suppress that local save from being echoed back to Supabase as a new cloud write.
+    applyingCloudData = true;
+    try{
+      if(typeof loadData === "function") loadData();
+    }finally{
+      applyingCloudData = false;
+    }
     // Realtime updates must not redraw the page or interrupt active work.
     if(redraw && typeof render === "function" && state && state.currentUser) render();
   }
@@ -2064,7 +2072,7 @@ console.log("Supabase client initialised.");
   const previousSaveData = saveData;
   saveData = function(){
     const result = previousSaveData.apply(this, arguments);
-    schedulePush();
+    if(!applyingCloudData) schedulePush();
     return result;
   };
   const previousSavePointReasons = savePointReasons;
