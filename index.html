@@ -1884,7 +1884,19 @@ console.log("Supabase client initialised.");
           if(!next || !next.data || next.data.__syncClientId === CLIENT_ID) return;
           if(saveTimer) return; // A local edit is already queued; it will be saved immediately afterwards.
           backupLocal();
-          applyCloudData(next.data, false);
+          // Behaviour entries are append-only in this app. Never let an older
+          // update from another device erase points already saved in this browser.
+          const localEntries = localObject().entries;
+          const cloudEntries = Array.isArray(next.data.entries) ? next.data.entries : [];
+          const mergedById = new Map();
+          cloudEntries.forEach(entry => mergedById.set(String(entry.id), entry));
+          (Array.isArray(localEntries) ? localEntries : []).forEach(entry => {
+            if (!mergedById.has(String(entry.id))) mergedById.set(String(entry.id), entry);
+          });
+          const mergedEntries = Array.from(mergedById.values());
+          const hasLocalOnlyEntries = mergedEntries.length > cloudEntries.length;
+          applyCloudData({...next.data, entries:mergedEntries}, false);
+          if(hasLocalOnlyEntries) schedulePush();
           lastCloudUpdatedAt = next.updated_at || null;
           // Keep the status calm; receiving another device's save is still a successful sync.
           setStatus("Synced to school", "#168452");
