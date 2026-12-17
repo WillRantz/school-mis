@@ -1940,30 +1940,43 @@ console.log("Supabase client initialised.");
       }
     }
   }
-  window.schoolMISSaveCloud = async function(){
+  window.schoolMISSaveCloud = async function(expectedIds = []){
     if(!ready || starting){
       if(!state || !state.currentUser) throw new Error("You are not signed in to the school MIS.");
       await startCloudSync();
     }
-    while(starting) await new Promise(resolve => setTimeout(resolve,50));
+    while(starting || syncing) await new Promise(resolve => setTimeout(resolve,50));
     if(!ready) throw new Error("The school database connection is not ready. Check the sync status at the top of the page.");
     if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
-    const expected = Array.isArray(state.entries) ? state.entries.map(e=>e.id) : [];
-    let ok = false;
-    // A background upload may already be running; retry our confirmed upload after it finishes.
-    for(let attempt=0; attempt<20 && !ok; attempt++){
-      while(syncing) await new Promise(resolve => setTimeout(resolve,50));
-      ok = await pushCloud();
-      if(!ok && (syncing || pushAgain)) await new Promise(resolve => setTimeout(resolve,100));
-      else if(!ok) break;
+
+    // Take the same upload lock used by background sync, then write the latest live state.
+    syncing = true;
+    setStatus("Saving behaviour points…", "#a16207");
+    try{
+      const payload = cloudPayload();
+      const {error:writeError} = await supabaseClient.from("school_shared_data").upsert(
+        {school_id:SCHOOL_ID, data:payload},
+        {onConflict:"school_id"}
+      );
+      if(writeError) throw writeError;
+
+      const {data:row,error:readError} = await supabaseClient.from("school_shared_data")
+        .select("data").eq("school_id",SCHOOL_ID).single();
+      if(readError) throw readError;
+      const stored = Array.isArray(row?.data?.entries) ? row.data.entries : [];
+      const idsToVerify = Array.isArray(expectedIds) ? expectedIds : [];
+      const missing = idsToVerify.filter(id=>!stored.some(e=>String(e.id)===String(id)));
+      if(missing.length) throw new Error("The database did not confirm "+missing.length+" new behaviour record(s).");
+      lastCloudUpdatedAt = new Date().toISOString();
+      setStatus("Synced to school", "#168452");
+      return true;
+    }finally{
+      syncing = false;
+      if(pushAgain && ready){
+        pushAgain = false;
+        setTimeout(() => pushCloud(), 0);
+      }
     }
-    if(!ok) throw new Error("Supabase rejected the save. Check the sync status at the top of the page.");
-    const {data:row,error} = await supabaseClient.from("school_shared_data").select("data").eq("school_id",SCHOOL_ID).single();
-    if(error) throw error;
-    const stored = Array.isArray(row?.data?.entries) ? row.data.entries : [];
-    const missing = expected.filter(id=>!stored.some(e=>String(e.id)===String(id)));
-    if(missing.length) throw new Error("The database did not confirm all behaviour entries. Missing "+missing.length+" record(s).");
-    return true;
   };
 
   function schedulePush(){
@@ -2138,7 +2151,7 @@ console.log("Supabase client initialised.");
     button.textContent = "Confirming school save…";
     try{
       if(typeof window.schoolMISSaveCloud !== "function") throw new Error("The school database connection is not ready.");
-      const saved = await window.schoolMISSaveCloud();
+      const saved = await window.schoolMISSaveCloud(pendingAwardIds);
       if(!saved) throw new Error("The school database has not confirmed these points yet.");
       const count = pendingAwardIds.length;
       pendingAwardIds = null;
