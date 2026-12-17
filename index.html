@@ -1948,9 +1948,15 @@ console.log("Supabase client initialised.");
     while(starting) await new Promise(resolve => setTimeout(resolve,50));
     if(!ready) throw new Error("The school database connection is not ready. Check the sync status at the top of the page.");
     if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
-    while(syncing || pushAgain) await new Promise(resolve => setTimeout(resolve,50));
     const expected = Array.isArray(state.entries) ? state.entries.map(e=>e.id) : [];
-    const ok = await pushCloud();
+    let ok = false;
+    // A background upload may already be running; retry our confirmed upload after it finishes.
+    for(let attempt=0; attempt<20 && !ok; attempt++){
+      while(syncing) await new Promise(resolve => setTimeout(resolve,50));
+      ok = await pushCloud();
+      if(!ok && (syncing || pushAgain)) await new Promise(resolve => setTimeout(resolve,100));
+      else if(!ok) break;
+    }
     if(!ok) throw new Error("Supabase rejected the save. Check the sync status at the top of the page.");
     const {data:row,error} = await supabaseClient.from("school_shared_data").select("data").eq("school_id",SCHOOL_ID).single();
     if(error) throw error;
