@@ -1872,15 +1872,38 @@ console.log("Supabase client initialised.");
         setStatus("Your existing records are now in the school database", "#168452");
       }
       if(channel) await supabaseClient.removeChannel(channel);
+      let pendingRemoteUpdate = null;
+      function userIsEditing(){
+        const el = document.activeElement;
+        return !!el && (el.matches("input,textarea,select") || el.isContentEditable);
+      }
+      function applyPendingRemoteUpdate(){
+        if(!pendingRemoteUpdate || userIsEditing() || saveTimer || syncing) return;
+        const update = pendingRemoteUpdate;
+        pendingRemoteUpdate = null;
+        backupLocal();
+        applyCloudData(update.data);
+        lastCloudUpdatedAt = update.updated_at || null;
+        setStatus("Updated from another device", "#168452");
+      }
+      document.addEventListener("focusout", () => setTimeout(applyPendingRemoteUpdate, 250), true);
+      document.addEventListener("pointerdown", () => setTimeout(applyPendingRemoteUpdate, 0), true);
       channel = supabaseClient.channel("school-shared-data-" + SCHOOL_ID)
         .on("postgres_changes", {event:"UPDATE",schema:"public",table:"school_shared_data",filter:"school_id=eq." + SCHOOL_ID}, payload => {
           const next = payload.new;
           if(!next || !next.data || next.data.__syncClientId === CLIENT_ID) return;
-          if(saveTimer) return; // A local edit is already queued; it will be saved immediately afterwards.
-          backupLocal();
-          applyCloudData(next.data);
-          lastCloudUpdatedAt = next.updated_at || null;
-          setStatus("Updated from another device", "#168452");
+          if(saveTimer || syncing) return; // Never replace local work while a save is in progress.
+          const incoming = {...next.data};
+          delete incoming.__syncClientId;
+          const current = localObject();
+          delete current.__syncClientId;
+          if(JSON.stringify(incoming) === JSON.stringify(current)) return;
+          pendingRemoteUpdate = {data:next.data,updated_at:next.updated_at};
+          if(userIsEditing()){
+            setStatus("School update waiting until you finish editing", "#a16207");
+            return;
+          }
+          applyPendingRemoteUpdate();
         })
         .subscribe(status => {
           if(status === "CHANNEL_ERROR" || status === "TIMED_OUT") setStatus("Live updates unavailable", "#b45309");
