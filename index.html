@@ -1802,6 +1802,7 @@ console.log("Supabase client initialised.");
   const BACKUP_REASONS_KEY = "schoolMISPointReasons_backup_before_cloud_sync";
   const CLIENT_ID = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("client-" + Date.now() + "-" + Math.random().toString(36).slice(2));
   let ready = false;
+  let starting = false;
   let syncing = false;
   let pushAgain = false;
   let saveTimer = null;
@@ -1940,13 +1941,14 @@ console.log("Supabase client initialised.");
     }
   }
   window.schoolMISSaveCloud = async function(){
-    if(!ready){
+    if(!ready || starting){
       if(!state || !state.currentUser) throw new Error("You are not signed in to the school MIS.");
       await startCloudSync();
     }
+    while(starting) await new Promise(resolve => setTimeout(resolve,50));
     if(!ready) throw new Error("The school database connection is not ready. Check the sync status at the top of the page.");
     if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
-    while(syncing) await new Promise(resolve => setTimeout(resolve,100));
+    while(syncing || pushAgain) await new Promise(resolve => setTimeout(resolve,50));
     const expected = Array.isArray(state.entries) ? state.entries.map(e=>e.id) : [];
     const ok = await pushCloud();
     if(!ok) throw new Error("Supabase rejected the save. Check the sync status at the top of the page.");
@@ -1969,7 +1971,12 @@ console.log("Supabase client initialised.");
   }
   async function startCloudSync(){
     if(ready || !state || !state.currentUser || !["Admin","Teacher","Staff"].includes(state.currentUser.role)) return;
-    ready = true;
+    if(starting){
+      while(starting) await new Promise(resolve => setTimeout(resolve,50));
+      if(!ready) throw new Error("The school database connection could not be started.");
+      return;
+    }
+    starting = true;
     backupLocal();
     setStatus("Connecting…", "#64748b");
     try{
@@ -1978,6 +1985,8 @@ console.log("Supabase client initialised.");
         .eq("school_id", SCHOOL_ID)
         .maybeSingle();
       if(error) throw error;
+      // Do not expose the sync as ready until the initial cloud read has completed.
+      ready = true;
       const cloudData = row && row.data && typeof row.data === "object" ? row.data : {};
       const cloudHasData = Object.keys(cloudData).some(key => key !== "__syncClientId");
       if(cloudHasData){
@@ -2027,6 +2036,8 @@ console.log("Supabase client initialised.");
       ready = false;
       setStatus("Not connected to school database", "#b45309");
       if(typeof showToast === "function") showToast("The school database could not be opened. Your existing browser records have been left untouched.");
+    }finally{
+      starting = false;
     }
   }
 
