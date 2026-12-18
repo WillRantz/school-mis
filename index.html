@@ -193,6 +193,7 @@ function studentRow(s){const t=totals(s.id);return `<tr><td><div class="student-
 function renderBehaviour(){$("content").innerHTML=pageHead("Behaviour log","A complete, searchable history of positive and negative behaviour entries.",`<button class="btn btn-primary" onclick="go('award')">＋ Record entry</button>`)+`<div id="entryPanel">${entriesTable(filteredEntries())}</div>`;bindEntryFilters();}
 
 function studentPickerField(key,label){
+ ensureTeachingGroups();
  const ids=key==="award"?(state.awardStudentIds||[]):(state.detentionStudentIds||[]);
  const names=ids.map(id=>student(id)).filter(s=>s&&s.first).map(s=>s.first+" "+s.last);
  const summary=names.length?names.slice(0,2).join(", ")+(names.length>2?` +${names.length-2} more`:""):"No students selected";
@@ -201,21 +202,21 @@ function studentPickerField(key,label){
 function openStudentPicker(key){
  const ids=key==="award"?(state.awardStudentIds||[]):(state.detentionStudentIds||[]);
  const selected=new Set(ids),forms=[...new Set(state.students.map(s=>s.className).filter(Boolean))].sort();
- const html='<div class="student-picker-drawer-backdrop" id="studentPickerBackdrop" onclick="if(event.target===this)closeStudentPicker()"><aside class="student-picker-drawer student-picker-arbor" role="dialog" aria-modal="true" aria-label="Select students"><div class="student-picker-head"><div><strong style="font-size:17px">Select students</strong><div class="muted" style="font-size:12px;margin-top:4px">Search for students or choose a whole group</div></div><button class="close-btn" onclick="closeStudentPicker()">×</button></div><div class="student-picker-body"><label class="picker-field-label" for="studentPickerSearch">Search students or groups</label><input id="studentPickerSearch" placeholder="Type a name, student ID or form…" style="width:100%;margin:5px 0 12px"><label class="picker-field-label" for="studentPickerClass">Student group / form</label><select id="studentPickerClass" style="width:100%;margin:5px 0 9px"><option value="">All students</option>'+forms.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join("")+'</select><div class="picker-group-actions"><button type="button" class="btn btn-outline btn-sm" onclick="selectPickerGroup()">Add whole form</button><button type="button" class="btn btn-outline btn-sm" onclick="toggleVisibleStudents()">Select visible</button><button type="button" class="btn btn-outline btn-sm" onclick="clearPickerSelection()">Clear</button></div><div class="picker-selection-bar"><strong id="studentPickerCount">'+selected.size+' selected</strong><span class="muted">Tick each student to include them</span></div><div class="student-picker-list" id="studentPickerList"></div></div><div class="student-picker-foot"><button class="btn btn-outline" onclick="closeStudentPicker()">Cancel</button><button class="btn btn-primary" onclick="applyStudentPicker(this.dataset.key)" data-key="'+key+'">Add selected students</button></div></aside></div>';
+ const html='<div class="student-picker-drawer-backdrop" id="studentPickerBackdrop" onclick="if(event.target===this)closeStudentPicker()"><aside class="student-picker-drawer student-picker-arbor" role="dialog" aria-modal="true" aria-label="Select students"><div class="student-picker-head"><div><strong style="font-size:17px">Select students</strong><div class="muted" style="font-size:12px;margin-top:4px">Search for students or choose a whole group</div></div><button class="close-btn" onclick="closeStudentPicker()">×</button></div><div class="student-picker-body"><label class="picker-field-label" for="studentPickerSearch">Search students or groups</label><input id="studentPickerSearch" placeholder="Type a name, student ID or form…" style="width:100%;margin:5px 0 12px"><label class="picker-field-label" for="studentPickerClass">Student group / form</label><select id="studentPickerClass" style="width:100%;margin:5px 0 9px"><option value="">All students</option><optgroup label="Forms">'+forms.map(c=>'<option value="FORM:'+esc(c)+'">'+esc(c)+' form</option>').join("")+'</optgroup><optgroup label="Teaching sets">'+state.teachingGroups.filter(g=>g.type==="teaching").map(g=>'<option value="GROUP:'+esc(g.id)+'">'+esc(g.displayName)+'</option>').join("")+'</optgroup><optgroup label="Year groups and houses">'+state.teachingGroups.filter(g=>g.type==="year"||g.type==="house").map(g=>'<option value="GROUP:'+esc(g.id)+'">'+esc(g.displayName)+'</option>').join("")+'</optgroup></select><div class="picker-group-actions"><button type="button" class="btn btn-outline btn-sm" onclick="selectPickerGroup()">Add whole form</button><button type="button" class="btn btn-outline btn-sm" onclick="toggleVisibleStudents()">Select visible</button><button type="button" class="btn btn-outline btn-sm" onclick="clearPickerSelection()">Clear</button></div><div class="picker-selection-bar"><strong id="studentPickerCount">'+selected.size+' selected</strong><span class="muted">Tick each student to include them</span></div><div class="student-picker-list" id="studentPickerList"></div></div><div class="student-picker-foot"><button class="btn btn-outline" onclick="closeStudentPicker()">Cancel</button><button class="btn btn-primary" onclick="applyStudentPicker(this.dataset.key)" data-key="'+key+'">Add selected students</button></div></aside></div>';
  document.body.insertAdjacentHTML("beforeend",html);
  window.activeStudentPicker={key,selected};
  $("studentPickerSearch").oninput=renderStudentPickerList;$("studentPickerClass").onchange=renderStudentPickerList;renderStudentPickerList();
 }
 function renderStudentPickerList(){
  const host=$("studentPickerList");if(!host||!window.activeStudentPicker)return;
- const q=$("studentPickerSearch").value.toLowerCase(),cls=$("studentPickerClass").value,selected=window.activeStudentPicker.selected;
- const rows=state.students.filter(s=>(!cls||s.className===cls)&&(`${s.first} ${s.last} ${s.id} ${s.className}`.toLowerCase().includes(q))).sort((a,b)=>a.last.localeCompare(b.last)||a.first.localeCompare(b.first));
+ const q=$("studentPickerSearch").value.toLowerCase(),cls=$("studentPickerClass").value,selected=window.activeStudentPicker.selected,group=cls.startsWith("GROUP:")?state.teachingGroups.find(g=>g.id===cls.slice(6)):null,form=cls.startsWith("FORM:")?cls.slice(5):"";
+ const rows=state.students.filter(s=>(!group||group.studentIds.includes(s.id))&&(!form||s.className===form)&&(!cls||group||form||s.className===cls)&&(`${s.first} ${s.last} ${s.id} ${s.className} ${state.teachingGroups.filter(g=>g.studentIds.includes(s.id)).map(g=>g.name+" "+g.displayName).join(" ")}`.toLowerCase().includes(q))).sort((a,b)=>a.last.localeCompare(b.last)||a.first.localeCompare(b.first));
  host.innerHTML=rows.map(s=>`<label class="student-picker-option"><input type="checkbox" value="${esc(s.id)}" ${selected.has(s.id)?"checked":""} onchange="togglePickerStudent(this.value,this.checked)"><span><strong>${esc(s.first+" "+s.last)}</strong><small class="muted" style="display:block">${esc(s.className)} · ${esc(s.id)}</small></span></label>`).join("")||'<div class="empty">No matching students.</div>';
  $("studentPickerCount").textContent=selected.size+" selected";
 }
 function togglePickerStudent(id,checked){const s=window.activeStudentPicker?.selected;if(!s)return;checked?s.add(id):s.delete(id);$("studentPickerCount").textContent=s.size+" selected";}
 function toggleVisibleStudents(){const selected=window.activeStudentPicker?.selected;if(!selected)return;document.querySelectorAll("#studentPickerList input[type=checkbox]").forEach(el=>{el.checked=true;selected.add(el.value);});$("studentPickerCount").textContent=selected.size+" selected";}
-function selectPickerGroup(){const selected=window.activeStudentPicker?.selected,cls=$("studentPickerClass")?.value;if(!selected||!cls){showToast("Choose a form first.");return;}state.students.filter(s=>s.className===cls).forEach(s=>selected.add(s.id));renderStudentPickerList();}
+function selectPickerGroup(){const selected=window.activeStudentPicker?.selected,cls=$("studentPickerClass")?.value;if(!selected||!cls){showToast("Choose a group first.");return;}const group=cls.startsWith("GROUP:")?state.teachingGroups.find(g=>g.id===cls.slice(6)):null,form=cls.startsWith("FORM:")?cls.slice(5):cls;const ids=group?group.studentIds:state.students.filter(s=>s.className===form).map(s=>s.id);ids.forEach(id=>selected.add(id));renderStudentPickerList();showToast("Added "+ids.length+" students from "+(group?.displayName||form)+".");}
 function clearPickerSelection(){const selected=window.activeStudentPicker?.selected;if(!selected)return;selected.clear();renderStudentPickerList();}
 function applyStudentPicker(key){
  const ids=[...(window.activeStudentPicker?.selected||[])];
@@ -355,7 +356,7 @@ loadData=function(){
 saveData=function(){
   originalSaveData();
   const raw=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
-  Object.assign(raw,{accounts:state.accounts,attendance:state.attendance,lessons:state.lessons,assignments:state.assignments});
+  Object.assign(raw,{accounts:state.accounts,attendance:state.attendance,lessons:state.lessons,assignments:state.assignments,teachingGroups:state.teachingGroups,timetableCache:state.timetableCache});
   localStorage.setItem("schoolMISPrototype",JSON.stringify(raw));
 };
 const staffRole=()=>state.currentUser&&["Admin","Teacher","Staff"].includes(state.currentUser.role);
@@ -382,15 +383,43 @@ function render(){
   if(state.currentPage==="users")return renderUsers();
   return ({dashboard:renderDashboard,students:renderStudents,behaviour:renderBehaviour,award:renderAward,classes:renderClasses,reports:renderReports,settings:renderSettings}[state.currentPage]||renderDashboard)();
 }
+const TEACHING_SUBJECTS=[{name:"Maths",code:"M",teacher:"Jamie Taylor"},{name:"English",code:"E",teacher:"Sam Green"},{name:"Science",code:"S",teacher:"Priya Shah"},{name:"Geography",code:"G",teacher:"Sam Green"},{name:"History",code:"H",teacher:"Alex Morgan"},{name:"Computing",code:"C",teacher:"Jamie Taylor"},{name:"PE",code:"P",teacher:"Jordan Lee"},{name:"Art",code:"A",teacher:"Casey Brown"}];
+function ensureTeachingGroups(){
+ if(!Array.isArray(state.teachingGroups)||!state.teachingGroups.length){
+  const students=[...state.students].filter(s=>/^Year [5-8]$/.test(s.year)).sort((a,b)=>a.last.localeCompare(b.last)||a.first.localeCompare(b.first));
+  const groups=[];
+  for(let year=5;year<=8;year++) for(const subject of TEACHING_SUBJECTS){
+   const cohort=students.filter(s=>s.year==="Year "+year);
+   for(let set=1;set<=4;set++){
+    const members=cohort.filter((_,i)=>i%4===set-1);
+    groups.push({id:"Y"+year+subject.code+set,name:year+subject.code+set,displayName:"Year "+year+" "+subject.name+" Set "+set,type:"teaching",year:"Year "+year,subject:subject.name,code:subject.code,set,teacher:subject.teacher,studentIds:members.map(s=>s.id)});
+   }
+  }
+  for(const form of [...new Set(state.students.map(s=>s.className).filter(Boolean))].sort()){
+   const members=state.students.filter(s=>s.className===form);
+   groups.push({id:"FORM-"+form,name:form,displayName:form+" form",type:"form",year:members[0]?.year||"",studentIds:members.map(s=>s.id)});
+  }
+  for(const year of ["Year 5","Year 6","Year 7","Year 8"]){const members=state.students.filter(s=>s.year===year);groups.push({id:"YEAR-"+year.replace(" ",""),name:year,displayName:year+" whole year",type:"year",year,studentIds:members.map(s=>s.id)});}
+  for(const house of [...new Set(state.students.map(s=>s.house).filter(Boolean))].sort()){const members=state.students.filter(s=>s.house===house);groups.push({id:"HOUSE-"+house,name:house,displayName:house+" House",type:"house",studentIds:members.map(s=>s.id)});}
+  state.teachingGroups=groups;saveData();
+ }
+}
+function getStudentWeek(s){
+ ensureTeachingGroups();
+ const dayNames=["Monday","Tuesday","Wednesday","Thursday","Friday"],times=["09:00","10:00","11:20","12:20","14:00"];
+ const plan=[["Maths","English","Science","Geography","History"],["English","Maths","Computing","Science","PE"],["Science","Geography","Maths","English","Art"],["Maths","History","English","PE","Computing"],["Geography","Science","Maths","English","History"]];
+ const todayIndex=(new Date().getDay()+6)%7,day=dayNames[todayIndex<5?todayIndex:0];
+ const subjects=plan[todayIndex<5?todayIndex:0];
+ return subjects.map((subject,i)=>{const group=state.teachingGroups.find(g=>g.type==="teaching"&&g.subject===subject&&g.studentIds.includes(s.id));const def=TEACHING_SUBJECTS.find(x=>x.name===subject);return {time:times[i],subject,teacher:group?.teacher||def.teacher,group:group?.name||"—"};});
+}
 function renderStudentHome(){
  const s=currentStudent(); if(!s){$("content").innerHTML=pageHead("Student view","Your student account is not linked to a student record.");return;}
  const t=totals(s.id),todayAtt=state.attendance.filter(a=>a.studentId===s.id),present=todayAtt.filter(a=>a.status==="Present").length,attPct=todayAtt.length?Math.round(present/todayAtt.length*100):0;
  const assignments=state.assignments.filter(a=>a.studentId===s.id||a.className===s.className);
- const dayKey=today+"-"+s.id;let timetable=state.timetableCache?.[dayKey];
- if(!timetable){const pool=[["Maths","Jamie Taylor"],["English","Sam Green"],["Science","Priya Shah"],["History","Alex Morgan"],["PE","Jordan Lee"],["Art","Casey Brown"],["Computing","Jamie Taylor"],["Geography","Sam Green"]];const shuffled=[...pool].sort(()=>Math.random()-.5).slice(0,5);timetable=shuffled.map((x,i)=>({time:["09:00","10:00","11:20","12:20","14:00"][i],subject:x[0],teacher:x[1]}));state.timetableCache=state.timetableCache||{};state.timetableCache[dayKey]=timetable;saveData();}
+ const timetable=getStudentWeek(s);
  $("content").innerHTML=pageHead(`Hello, ${esc(s.first)} 👋`,"Your school day at a glance.")+
  `<div class="grid stats">${stat("Attendance",todayAtt.length?attPct+"%":"—","✓","#e8f7ef",todayAtt.length+" recorded sessions")}${stat("Positive points",t.pos,"↗","#e8f7ef","Awards and achievements")}${stat("Negative points",t.neg,"↘","#fff0f0","Behaviour points")}${stat("Assignments",assignments.filter(a=>!a.completed).length,"▣","#eaf0ff","Still to complete")}</div>
- <div class="grid two-col"><section class="panel"><div class="panel-head"><h3>Today's timetable</h3><span class="pill pill-blue">Randomised demo</span></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Lesson</th><th>Teacher</th></tr></thead><tbody>${timetable.map(x=>`<tr><td>${x.time}</td><td><strong>${esc(x.subject)}</strong></td><td>${esc(x.teacher)}</td></tr>`).join("")}</tbody></table></div></section>
+ <div class="grid two-col"><section class="panel"><div class="panel-head"><h3>Today's timetable</h3><span class="pill pill-blue">Weekly timetable</span></div><div class="table-wrap"><table><thead><tr><th>Time</th><th>Lesson</th><th>Teaching group</th><th>Teacher</th></tr></thead><tbody>${timetable.map(x=>`<tr><td>${x.time}</td><td><strong>${esc(x.subject)}</strong></td><td>${esc(x.group)}</td><td>${esc(x.teacher)}</td></tr>`).join("")}</tbody></table></div></section>
  <section class="panel"><div class="panel-head"><h3>My assignments</h3></div><div class="panel-body">${assignments.map(a=>`<div class="activity-item" style="margin-bottom:13px"><div class="activity-icon" style="background:#eaf0ff">▣</div><div class="activity-copy"><strong>${esc(a.title)}</strong><small>Due ${esc(a.dueDate||"No due date")} · ${esc(a.comment||"No comment")}</small></div><span class="pill ${a.completed?"pill-positive":"pill-amber"}">${a.completed?"Completed":"To do"}</span></div>`).join("")||'<div class="empty">No assignments yet.</div>'}</div></section></div>
  <div class="panel" style="margin-top:17px"><div class="panel-head"><h3>Recent attendance</h3></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Status</th><th>Comment</th></tr></thead><tbody>${todayAtt.slice(-10).reverse().map(a=>`<tr><td>${esc(a.date)}</td><td><span class="pill ${a.status==="Present"?"pill-positive":a.status==="Absent"?"pill-negative":"pill-amber"}">${esc(a.status)}</span></td><td>${esc(a.comment||"—")}</td></tr>`).join("")||'<tr><td colspan="3">No attendance recorded yet.</td></tr>'}</tbody></table></div></div>`;
 }
@@ -1929,7 +1958,7 @@ console.log("Supabase client initialised.");
     const data = localObject();
     // Read the live feature arrays as well as the stored object, so communication
     // records cannot be missed if another save wrapper runs at the same time.
-    ["alerts","notices","privateMessages","schoolEvents","pastoralCases","detentions","coverAssignments","attendance","assignments","students","entries","lessons","levels","classes","years","auditLog","permissionConfig"].forEach(key => {
+    ["alerts","notices","privateMessages","schoolEvents","pastoralCases","detentions","coverAssignments","attendance","assignments","students","entries","lessons","levels","classes","years","auditLog","permissionConfig","teachingGroups","timetableCache"].forEach(key => {
       if (typeof state !== "undefined" && state[key] !== undefined) data[key] = state[key];
     });
     // Account objects historically contained demo passwords. Never upload them.
