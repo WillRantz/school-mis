@@ -69,6 +69,20 @@
 .award-attachments,.award-summary-panel{margin-top:18px;border-radius:4px;box-shadow:none}.award-attachments .panel-head{background:#f1f2f4;padding:14px 18px}.award-attachments .panel-head h3{font-size:16px}
 .award-attachment-placeholder{min-height:90px;border:1px dashed #cfd5df;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:10px;color:#64748b;font-size:13px}
 @media(max-width:700px){.award-entry-panel .panel-body{padding:15px}.award-entry-row{grid-template-columns:1fr;gap:6px;margin-bottom:13px}.award-entry-row>label{text-align:left}.award-form-notice,.award-form-actions{margin-left:0}.award-datetime{grid-template-columns:1fr 1fr}.award-points-wrap select{width:110px}}
+
+/* Right-side student/group selector drawer only */
+.student-picker-arbor{width:min(520px,96vw);background:#fff;color:#263445;box-shadow:-12px 0 36px rgba(15,23,42,.18)}
+.student-picker-arbor .student-picker-head{padding:20px 22px;border-bottom:1px solid #e5e9ef}
+.student-picker-arbor .student-picker-body{padding:18px 22px}
+.student-picker-arbor .picker-field-label{display:block;font-size:12px;font-weight:750;color:#526071}
+.student-picker-arbor #studentPickerSearch,.student-picker-arbor #studentPickerClass{box-sizing:border-box;min-height:42px;border:1px solid #cbd3df;border-radius:4px;padding:9px 11px;background:#fff}
+.student-picker-arbor .picker-group-actions{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 15px}
+.student-picker-arbor .picker-selection-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 0;border-top:1px solid #e8ecf1;border-bottom:1px solid #e8ecf1;font-size:12px}
+.student-picker-arbor .student-picker-list{max-height:calc(100vh - 330px);overflow:auto;padding:7px 0}
+.student-picker-arbor .student-picker-option{display:flex;align-items:center;gap:11px;padding:10px 8px;border-bottom:1px solid #eef0f3;cursor:pointer}
+.student-picker-arbor .student-picker-option:hover{background:#f5f8fc}
+.student-picker-arbor .student-picker-option input{width:17px;height:17px;accent-color:#2673b8}
+.student-picker-arbor .student-picker-foot{padding:14px 22px;border-top:1px solid #e5e9ef;background:#fff}
 </style>
 </head>
 <body>
@@ -186,13 +200,11 @@ function studentPickerField(key,label){
 }
 function openStudentPicker(key){
  const ids=key==="award"?(state.awardStudentIds||[]):(state.detentionStudentIds||[]);
- const selected=new Set(ids);
- const html=`<div class="student-picker-drawer-backdrop" id="studentPickerBackdrop" onclick="if(event.target===this)closeStudentPicker()"><aside class="student-picker-drawer" role="dialog" aria-modal="true" aria-label="Select students"><div class="student-picker-head"><div><strong style="font-size:17px">Select students</strong><div class="muted" style="font-size:12px;margin-top:4px">Choose one or more pupils</div></div><button class="close-btn" onclick="closeStudentPicker()">×</button></div><div class="student-picker-body"><input id="studentPickerSearch" placeholder="Search student names…" style="width:100%;margin-bottom:10px"><select id="studentPickerClass" style="width:100%"><option value="">All forms</option>${[...new Set(state.students.map(s=>s.className))].sort().map(c=>`<option>${esc(c)}</option>`).join("")}</select><div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn btn-outline btn-sm" onclick="selectPickerGroup()">Add entire selected form</button><button type="button" class="btn btn-outline btn-sm" onclick="clearPickerSelection()">Clear</button></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><span id="studentPickerCount" class="muted">${selected.size} selected</span><button type="button" class="btn btn-outline btn-sm" onclick="toggleVisibleStudents()">Select visible</button></div><div class="student-picker-list" id="studentPickerList"></div></div><div class="student-picker-foot"><button class="btn btn-outline" onclick="closeStudentPicker()">Cancel</button><button class="btn btn-primary" onclick="applyStudentPicker('${key}')">Use selected students</button></div></aside></div>`;
+ const selected=new Set(ids),forms=[...new Set(state.students.map(s=>s.className).filter(Boolean))].sort();
+ const html='<div class="student-picker-drawer-backdrop" id="studentPickerBackdrop" onclick="if(event.target===this)closeStudentPicker()"><aside class="student-picker-drawer student-picker-arbor" role="dialog" aria-modal="true" aria-label="Select students"><div class="student-picker-head"><div><strong style="font-size:17px">Select students</strong><div class="muted" style="font-size:12px;margin-top:4px">Search for students or choose a whole group</div></div><button class="close-btn" onclick="closeStudentPicker()">×</button></div><div class="student-picker-body"><label class="picker-field-label" for="studentPickerSearch">Search students or groups</label><input id="studentPickerSearch" placeholder="Type a name, student ID or form…" style="width:100%;margin:5px 0 12px"><label class="picker-field-label" for="studentPickerClass">Student group / form</label><select id="studentPickerClass" style="width:100%;margin:5px 0 9px"><option value="">All students</option>'+forms.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join("")+'</select><div class="picker-group-actions"><button type="button" class="btn btn-outline btn-sm" onclick="selectPickerGroup()">Add whole form</button><button type="button" class="btn btn-outline btn-sm" onclick="toggleVisibleStudents()">Select visible</button><button type="button" class="btn btn-outline btn-sm" onclick="clearPickerSelection()">Clear</button></div><div class="picker-selection-bar"><strong id="studentPickerCount">'+selected.size+' selected</strong><span class="muted">Tick each student to include them</span></div><div class="student-picker-list" id="studentPickerList"></div></div><div class="student-picker-foot"><button class="btn btn-outline" onclick="closeStudentPicker()">Cancel</button><button class="btn btn-primary" onclick="applyStudentPicker(\\''+key+'\\')">Add selected students</button></div></aside></div>';
  document.body.insertAdjacentHTML("beforeend",html);
  window.activeStudentPicker={key,selected};
- $("studentPickerSearch").oninput=renderStudentPickerList;
- $("studentPickerClass").onchange=renderStudentPickerList;
- renderStudentPickerList();
+ $("studentPickerSearch").oninput=renderStudentPickerList;$("studentPickerClass").onchange=renderStudentPickerList;renderStudentPickerList();
 }
 function renderStudentPickerList(){
  const host=$("studentPickerList");if(!host||!window.activeStudentPicker)return;
