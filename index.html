@@ -237,7 +237,7 @@ function renderAward(){
  '<div class="award-entry-row"><label for="awardLesson">Link point to lesson ⓘ</label><div class="award-check-wrap"><input type="checkbox" id="awardLesson"></div></div>'+
  '<div class="award-form-notice '+(isPos?'hidden':'')+'" id="negativeNotice">Negative entries are retained in the behaviour history. Level 4–5 incidents should be reviewed by authorised staff according to school policy.</div>'+
  '<div class="award-form-actions"><button class="btn btn-primary" type="submit">Save points</button></div></form></div></section>'+
- ''<section class="panel award-summary-panel"><div class="panel-head"><h3>Student points summary</h3></div><div class="panel-body" id="awardSummary"><div class="empty">Select a student to view their current totals.</div></div></section>';
+ '<section class="panel award-summary-panel"><div class="panel-head"><h3>Student points summary</h3></div><div class="panel-body" id="awardSummary"><div class="empty">Select a student to view their current totals.</div></div></section>';
  if(!Array.isArray(state.awardStudentIds))state.awardStudentIds=state.awardStudent?[state.awardStudent]:[];
  $("typePositive").onclick=()=>{state.awardType="positive";renderAward();};
  $("typeNegative").onclick=()=>{state.awardType="negative";renderAward();};
