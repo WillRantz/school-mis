@@ -421,6 +421,7 @@ function setupRoleNav(){
   document.querySelector(".user-chip").innerHTML=`<div class="avatar">${esc((u.name||"U").split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase())}</div><div class="user-name">${esc(u.name)}<div class="muted" style="font-size:10px;font-weight:500">${esc(u.role)}</div></div>`;
 }
 function render(){
+  if(state.currentPage==="help")return renderHelp();
   if(!staffRole()){
     if(state.currentPage==="attendance")return renderAttendance();
     if(state.currentPage==="learning")return renderLearning();
@@ -429,7 +430,7 @@ function render(){
   if(state.currentPage==="attendance")return renderAttendance();
   if(state.currentPage==="learning")return renderLearning();
   if(state.currentPage==="users")return renderUsers();
-  return ({dashboard:renderDashboard,students:renderStudents,behaviour:renderBehaviour,award:renderAward,classes:renderClasses,reports:renderReports,settings:renderSettings}[state.currentPage]||renderDashboard)();
+  return ({dashboard:renderDashboard,students:renderStudents,behaviour:renderBehaviour,award:renderAward,classes:renderClasses,reports:renderReports,settings:renderSettings,help:renderHelp}[state.currentPage]||renderDashboard)();
 }
 const TEACHING_SUBJECTS=[{name:"Maths",code:"M",teacher:"Jamie Taylor"},{name:"English",code:"E",teacher:"Sam Green"},{name:"Science",code:"S",teacher:"Priya Shah"},{name:"Geography",code:"G",teacher:"Sam Green"},{name:"History",code:"H",teacher:"Alex Morgan"},{name:"Computing",code:"C",teacher:"Jamie Taylor"},{name:"PE",code:"P",teacher:"Jordan Lee"},{name:"Art",code:"A",teacher:"Casey Brown"}];
 function ensureTeachingGroups(){
