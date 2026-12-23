@@ -3,6 +3,7 @@ const cors = {"Access-Control-Allow-Origin":"https://willrantz.github.io","Acces
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
 const OWNER_ID="6e1b7b0f-b546-47a6-a9fe-e5e136155668"; // admin.account
 Deno.serve(async(req:Request)=>{
+ try {
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply(405,{error:"Method not allowed."});
  const url=Deno.env.get("SUPABASE_URL");
@@ -66,4 +67,9 @@ Deno.serve(async(req:Request)=>{
  const {error:updateError}=await admin.from("school_applications").update({status:"approved",reviewed_at:new Date().toISOString(),reviewed_by:userData.user.id,created_school_id:school.id}).eq("id",id).eq("status","pending");
  if(updateError){console.error(updateError);return reply(500,{error:"School created, but the application status could not be updated. Contact support before retrying."})}
  return reply(200,{ok:true,school_id:school.id,username:application.username+"@"+application.school_name.toLowerCase().replace(/[^a-z0-9]/g,""),email:application.contact_email,message:"School created with no pupils or demo records. An invitation email has been sent so the new administrator can set their password."});
+ } catch (err) {
+  const message = err instanceof Error ? err.message : String(err);
+  console.error("school-portal unhandled error:", message, err instanceof Error ? err.stack : "");
+  return reply(500,{error:"Portal internal error: "+message});
+ }
 });
