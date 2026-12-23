@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cors = {"Access-Control-Allow-Origin":"https://willrantz.github.io","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const reply=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:cors});
 const OWNER_ID="6e1b7b0f-b546-47a6-a9fe-e5e136155668"; // admin.account
+const DEMO_SCHOOL_ID="8b3ee72e-e614-4d85-aa77-04caf40ee098";
 Deno.serve(async(req:Request)=>{
  try {
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -55,6 +56,16 @@ Deno.serve(async(req:Request)=>{
  const auth=createClient(url,pub,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:userData,error:userError}=await auth.auth.getUser(token);
  if(userError||userData.user?.id!==OWNER_ID)return reply(403,{error:"Only the platform administrator can review school applications."});
+ if(action==="demo-school-access"){
+  const {data:school,error}=await admin.from("schools").select("id,name,is_locked").eq("id",DEMO_SCHOOL_ID).maybeSingle();
+  if(error||!school)return reply(500,{error:"Demo school access status could not be loaded."});
+  if(typeof body.locked==="boolean"){
+   const {data:updated,error:updateError}=await admin.from("schools").update({is_locked:body.locked}).eq("id",DEMO_SCHOOL_ID).select("id,name,is_locked").single();
+   if(updateError||!updated)return reply(500,{error:"Demo school access could not be changed."});
+   return reply(200,{ok:true,school:updated,message:body.locked?"Demo School has been locked.":"Demo School has been unlocked."});
+  }
+  return reply(200,{school});
+ }
  if(action==="demo-list"){
   const {data,error}=await admin.from("demo_access_requests").select("id,applicant_name,contact_email,school_name,requested_username,message,status,created_at").order("created_at",{ascending:false});
   if(error)return reply(500,{error:"Demo requests could not be loaded."});
