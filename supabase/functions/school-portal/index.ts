@@ -23,7 +23,8 @@ Deno.serve(async(req:Request)=>{
   if(applicant.length<2||applicant.length>120||!/^\S+@\S+\.\S+$/.test(email)||school.length<2||school.length>100||!/^[a-z0-9._-]{3,40}$/.test(username)||message.length>1500||!/^#[0-9a-fA-F]{6}$/.test(primary)||!/^#[0-9a-fA-F]{6}$/.test(accent))return reply(400,{error:"Please check your details, username and colour choices."});
   const {data:existing}=await admin.from("schools").select("id").ilike("name",school).maybeSingle();
   if(existing)return reply(409,{error:"A school with that name already exists."});
-  const {data:usedUsername}=await admin.from("login_usernames").select("username").eq("username",username).maybeSingle();
+  const qualifiedUsername=username+"@"+school.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const {data:usedUsername}=await admin.from("login_usernames").select("username").eq("username",qualifiedUsername).maybeSingle();
   if(usedUsername)return reply(409,{error:"That username is already in use. Please choose another."});
   const {data:pending}=await admin.from("school_applications").select("id").eq("status","pending").ilike("school_name",school).maybeSingle();
   if(pending)return reply(409,{error:"An application for that school name is already awaiting review."});
@@ -53,10 +54,10 @@ Deno.serve(async(req:Request)=>{
  if(action!=="approve")return reply(400,{error:"Unknown portal action."});
  const {data:school,error:schoolError}=await admin.from("schools").insert({name:application.school_name,theme:application.theme}).select("id").single();
  if(schoolError||!school){console.error(schoolError);return reply(500,{error:"The new school could not be created."})}
- const {data:invited,error:inviteError}=await admin.auth.admin.inviteUserByEmail(application.contact_email,{data:{full_name:application.applicant_name,username:application.username,school_name:application.school_name}});
+ const {data:invited,error:inviteError}=await admin.auth.admin.inviteUserByEmail(application.contact_email,{data:{full_name:application.applicant_name,username:application.username+"@"+application.school_name.toLowerCase().replace(/[^a-z0-9]/g,""),school_name:application.school_name}});
  if(inviteError||!invited.user){await admin.from("schools").delete().eq("id",school.id);console.error(inviteError);return reply(400,{error:"The account invitation could not be sent. Check that this email has not already been used."})}
  const uid=invited.user.id;
- const {error:mapError}=await admin.from("login_usernames").insert({username:application.username,user_id:uid});
+ const {error:mapError}=await admin.from("login_usernames").insert({username:application.username+"@"+application.school_name.toLowerCase().replace(/[^a-z0-9]/g,""),user_id:uid});
  if(mapError){await admin.auth.admin.deleteUser(uid);await admin.from("schools").delete().eq("id",school.id);return reply(409,{error:"That username is already in use. Ask the applicant to choose another username."})}
  const {error:memberError}=await admin.from("school_members").insert({school_id:school.id,user_id:uid,role:"admin"});
  if(memberError){await admin.from("login_usernames").delete().eq("user_id",uid);await admin.auth.admin.deleteUser(uid);await admin.from("schools").delete().eq("id",school.id);return reply(500,{error:"The school administrator membership could not be created."})}
@@ -64,5 +65,5 @@ Deno.serve(async(req:Request)=>{
  if(dataError){await admin.from("school_members").delete().eq("school_id",school.id);await admin.from("login_usernames").delete().eq("user_id",uid);await admin.auth.admin.deleteUser(uid);await admin.from("schools").delete().eq("id",school.id);return reply(500,{error:"The blank school data space could not be created."})}
  const {error:updateError}=await admin.from("school_applications").update({status:"approved",reviewed_at:new Date().toISOString(),reviewed_by:userData.user.id,created_school_id:school.id}).eq("id",id).eq("status","pending");
  if(updateError){console.error(updateError);return reply(500,{error:"School created, but the application status could not be updated. Contact support before retrying."})}
- return reply(200,{ok:true,school_id:school.id,username:application.username,email:application.contact_email,message:"School created with no pupils or demo records. An invitation email has been sent so the new administrator can set their password."});
+ return reply(200,{ok:true,school_id:school.id,username:application.username+"@"+application.school_name.toLowerCase().replace(/[^a-z0-9]/g,""),email:application.contact_email,message:"School created with no pupils or demo records. An invitation email has been sent so the new administrator can set their password."});
 });
