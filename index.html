@@ -178,8 +178,9 @@ const seedEntries=[
 ];
 let state={students:[],entries:[],levels:DEFAULT_LEVELS,classes:["7A","8B","9C","10A","11A"],years:["Year 7","Year 8","Year 9","Year 10","Year 11"],currentPage:"dashboard",selectedStudent:null,filters:{search:"",type:"all",year:"all",className:"all",period:"all",fromDate:"",toDate:""}};
 const $=id=>document.getElementById(id);
-function loadData(){try{const s=localStorage.getItem("schoolMISPrototype");if(s){const p=JSON.parse(s);state.students=p.students||seedStudents;state.entries=p.entries||seedEntries;state.levels=p.levels||DEFAULT_LEVELS;state.classes=p.classes||state.classes;state.years=p.years||state.years;state.teachingGroups=Array.isArray(p.teachingGroups)?p.teachingGroups:[];state.timetableCache=p.timetableCache||{};}else{state.students=seedStudents;state.entries=seedEntries;state.levels=JSON.parse(JSON.stringify(DEFAULT_LEVELS));state.teachingGroups=[];state.timetableCache={};saveData();}}catch(e){state.students=seedStudents;state.entries=seedEntries;state.levels=JSON.parse(JSON.stringify(DEFAULT_LEVELS));state.teachingGroups=[];state.timetableCache={};}}
-function saveData(){localStorage.setItem("schoolMISPrototype",JSON.stringify({students:state.students,entries:state.entries,levels:state.levels,classes:state.classes,years:state.years,teachingGroups:state.teachingGroups||[],timetableCache:state.timetableCache||{}}));}
+function schoolLocalKey(base){return base+"_"+(window.activeSchoolId||"default");}
+function loadData(){try{const s=localStorage.getItem(schoolLocalKey("schoolMISPrototype"));if(s){const p=JSON.parse(s);state.students=p.students||seedStudents;state.entries=p.entries||seedEntries;state.levels=p.levels||DEFAULT_LEVELS;state.classes=p.classes||state.classes;state.years=p.years||state.years;state.teachingGroups=Array.isArray(p.teachingGroups)?p.teachingGroups:[];state.timetableCache=p.timetableCache||{};}else{state.students=seedStudents;state.entries=seedEntries;state.levels=JSON.parse(JSON.stringify(DEFAULT_LEVELS));state.teachingGroups=[];state.timetableCache={};saveData();}}catch(e){state.students=seedStudents;state.entries=seedEntries;state.levels=JSON.parse(JSON.stringify(DEFAULT_LEVELS));state.teachingGroups=[];state.timetableCache={};}}
+function saveData(){localStorage.setItem(schoolLocalKey("schoolMISPrototype"),JSON.stringify({students:state.students,entries:state.entries,levels:state.levels,classes:state.classes,years:state.years,teachingGroups:state.teachingGroups||[],timetableCache:state.timetableCache||{}}));}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function student(id){return state.students.find(s=>s.id===id)||{id,first:"Unknown",last:"student",year:"—",className:"—"};}
 function initials(s){return (s.first[0]||"")+(s.last[0]||"");}
@@ -518,7 +519,7 @@ async function createBulkStudentLogins(){
     const compact=(first+last).toLowerCase().replace(/[^a-z0-9]/g,"");
     return {student_id:s.id,name:first+" "+last,username,password:`${s.className}-${compact}-pass`};
    });
-   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{school_id:"${window.activeSchoolId}",students:batch}});
+   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{school_id:window.activeSchoolId,students:batch}});
    if(error){
     let message=data?.error||error.message||"Account service request failed.";
     try{const response=error.context;if(response&&typeof response.clone==="function"){const body=await response.clone().json();message=body.error||message;}}catch(_){}
@@ -578,7 +579,7 @@ async function saveUser(){
   if(sessionError)throw sessionError;
   if(!sessionData.session)throw new Error("Your admin session has expired. Sign in again.");
   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{
-   school_id:"${window.activeSchoolId}",
+   school_id:window.activeSchoolId,
    name,username,password,role:role.toLowerCase(),student_id:studentId||null
   }});
   if(error){
@@ -1268,7 +1269,7 @@ saveUser=async function(){
     if(sessionError)throw sessionError;
     if(!sessionData?.session)throw new Error("Your admin session has expired. Sign in again.");
     const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{
-      school_id:"${window.activeSchoolId}",
+      school_id:window.activeSchoolId,
       name,username,password,role:role.toLowerCase(),student_id:studentId||null,title
     }});
     if(error){
@@ -1310,7 +1311,7 @@ const DEFAULT_POINT_REASONS = {
 };
 function getPointReasons(){
   try{
-    const saved=JSON.parse(localStorage.getItem("schoolMISPointReasons")||"null");
+    const saved=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPointReasons"))||"null");
     return {
       positive:Array.isArray(saved?.positive)&&saved.positive.length?saved.positive:DEFAULT_POINT_REASONS.positive.slice(),
       negative:Array.isArray(saved?.negative)&&saved.negative.length?saved.negative:DEFAULT_POINT_REASONS.negative.slice()
@@ -1324,7 +1325,7 @@ function savePointReasons(){
   const negative=[...new Set($("negativeReasons").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
   if(!positive.length||!negative.length)return showToast("Add at least one reason for both positive and negative points.");
   if([...positive,...negative].some(x=>x.length>100))return showToast("Each reason must be 100 characters or fewer.");
-  localStorage.setItem("schoolMISPointReasons",JSON.stringify({positive,negative}));
+  localStorage.setItem(schoolLocalKey("schoolMISPointReasons"),JSON.stringify({positive,negative}));
   showToast("Point reasons saved. They will appear when recording new points.");
   renderSettings();
 }
@@ -1489,13 +1490,14 @@ console.log("Supabase client initialised.");
     return ({admin:"Admin",teacher:"Teacher",staff:"Staff",student:"Student",parent:"Parent"}[value] || "");
   }
   async function buildAccount(user, username){
-    const {data: membership, error} = await supabaseClient
+    const {data: memberships, error} = await supabaseClient
       .from("school_members")
       .select("school_id,role,schools(name,theme)")
-      .eq("user_id", user.id);
-    const membership = (await supabaseClient.from("school_members").select("school_id,role,schools(name,theme)").eq("user_id", user.id).limit(2)).data?.[0] || null;
-    if(membership) { window.activeSchoolId = membership.school_id; window.activeSchoolName = membership.schools?.name || ""; window.activeSchoolTheme = membership.schools?.theme || {}; }
+      .eq("user_id", user.id)
+      .limit(2);
     if(error) throw new Error("We couldn't verify your school account. Please check the school membership permissions in Supabase.");
+    const membership = memberships?.[0] || null;
+    if(membership) { window.activeSchoolId = membership.school_id; window.activeSchoolName = membership.schools?.name || ""; window.activeSchoolTheme = membership.schools?.theme || {}; }
     SCHOOL_ID = membership?.school_id || window.activeSchoolId || "";
     if(!SCHOOL_ID) throw new Error("This login is not linked to a school.");
     const role = roleLabel(membership?.role || user.app_metadata?.role);
