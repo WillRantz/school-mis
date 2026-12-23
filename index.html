@@ -330,7 +330,7 @@ const originalLoadData=loadData, originalSaveData=saveData;
 loadData=function(){
   originalLoadData();
   try{
-    const raw=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
+    const raw=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");
     state.accounts=Array.isArray(raw.accounts)?raw.accounts:[];
     // Always keep working demo accounts, even if older or empty browser data exists.
     const adminAccount=state.accounts.find(a=>String(a.username||"").trim().toLowerCase()==="admin");
@@ -372,7 +372,7 @@ saveData=function(){
   originalSaveData();
   const raw=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
   Object.assign(raw,{accounts:state.accounts,attendance:state.attendance,lessons:state.lessons,assignments:state.assignments,teachingGroups:state.teachingGroups,timetableCache:state.timetableCache});
-  localStorage.setItem("schoolMISPrototype",JSON.stringify(raw));
+  localStorage.setItem(schoolLocalKey("schoolMISPrototype"),JSON.stringify(raw));
 };
 const staffRole=()=>state.currentUser&&["Admin","Teacher","Staff"].includes(state.currentUser.role);
 const isAdmin=()=>state.currentUser&&state.currentUser.role==="Admin";
@@ -1387,7 +1387,7 @@ function savePointReasons(){
   const draft=ensurePointReasonDraft();
   if(!draft.positive.length||!draft.negative.length)return showToast('Keep at least one reason in each list.');
   if([...draft.positive,...draft.negative].some(x=>x.length>100))return showToast('Each reason must be 100 characters or fewer.');
-  localStorage.setItem('schoolMISPointReasons',JSON.stringify({positive:draft.positive,negative:draft.negative}));
+  localStorage.setItem(schoolLocalKey('schoolMISPointReasons'),JSON.stringify({positive:draft.positive,negative:draft.negative}));
   pointReasonDraft=null;showToast('Point reasons saved.');renderSettings();
 }
 function resetPointReasons(){
@@ -1631,11 +1631,11 @@ console.log("Supabase client initialised.");
 <!-- Shared school data sync: staff devices use Supabase as the source of truth. -->
 <script>
 (function installSchoolDataSync(){
-  const SCHOOL_ID = window.activeSchoolId || "";
-  const LOCAL_DATA_KEY = "schoolMISPrototype";
-  const LOCAL_REASONS_KEY = "schoolMISPointReasons";
-  const BACKUP_DATA_KEY = "schoolMISPrototype_backup_before_cloud_sync";
-  const BACKUP_REASONS_KEY = "schoolMISPointReasons_backup_before_cloud_sync";
+  let SCHOOL_ID = "";
+  let LOCAL_DATA_KEY = "schoolMISPrototype";
+  let LOCAL_REASONS_KEY = "schoolMISPointReasons";
+  let BACKUP_DATA_KEY = "schoolMISPrototype_backup_before_cloud_sync";
+  let BACKUP_REASONS_KEY = "schoolMISPointReasons_backup_before_cloud_sync";
   const CLIENT_ID = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("client-" + Date.now() + "-" + Math.random().toString(36).slice(2));
   let ready = false;
   let starting = false;
@@ -1840,6 +1840,12 @@ console.log("Supabase client initialised.");
       return;
     }
     starting = true;
+    SCHOOL_ID = window.activeSchoolId || "";
+    if(!SCHOOL_ID) { starting=false; throw new Error("No active school is selected."); }
+    LOCAL_DATA_KEY = schoolLocalKey("schoolMISPrototype");
+    LOCAL_REASONS_KEY = schoolLocalKey("schoolMISPointReasons");
+    BACKUP_DATA_KEY = schoolLocalKey("schoolMISPrototype_backup_before_cloud_sync");
+    BACKUP_REASONS_KEY = schoolLocalKey("schoolMISPointReasons_backup_before_cloud_sync");
     backupLocal();
     setStatus("Connecting…", "#64748b");
     try{
@@ -1853,7 +1859,7 @@ console.log("Supabase client initialised.");
       const cloudData = row && row.data && typeof row.data === "object" ? row.data : {};
       const cloudHasData = Object.keys(cloudData).some(key => key !== "__syncClientId");
       if(cloudHasData){
-        if(localStorage.getItem("schoolMISCloudMergeDone") !== "yes"){
+        if(localStorage.getItem("schoolMISCloudMergeDone_"+SCHOOL_ID) !== "yes"){
           const localData = cloudPayload();
           delete localData.__syncClientId;
           const mergedData = mergeLocalIntoCloud(cloudData, localData);
@@ -1866,7 +1872,7 @@ console.log("Supabase client initialised.");
             );
             if(mergeError) throw mergeError;
           }
-          localStorage.setItem("schoolMISCloudMergeDone","yes");
+          localStorage.setItem("schoolMISCloudMergeDone_"+SCHOOL_ID,"yes");
           applyCloudData(mergedData);
         }else{
           applyCloudData(cloudData);
