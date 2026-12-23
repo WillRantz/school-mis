@@ -1503,7 +1503,7 @@ console.log("Supabase client initialised.");
     const role = roleLabel(membership?.role || user.app_metadata?.role);
     if(!role) throw new Error("This login does not have an active role in this school. Please contact your school administrator.");
     const meta = user.user_metadata || {};
-    if(window.activeSchoolTheme?.primary){const st=document.createElement("style");st.textContent=`:root{--school-primary:${window.activeSchoolTheme.primary};--school-accent:${window.activeSchoolTheme.accent||"#0f172a"}} .sidebar,.side-nav{border-color:var(--school-primary)} .active,.primary,.btn-primary{background-color:var(--school-primary)!important}`;document.head.appendChild(st);}
+    if(window.activeSchoolTheme?.primary){const st=document.createElement("style");st.textContent=`:root{--blue:${window.activeSchoolTheme.primary};--navy:${window.activeSchoolTheme.accent||"#0f172a"};--school-primary:${window.activeSchoolTheme.primary};--school-accent:${window.activeSchoolTheme.accent||"#0f172a"}} .sidebar,.side-nav{border-color:var(--school-primary)} .active,.primary,.btn-primary{background-color:var(--school-primary)!important}`;document.head.appendChild(st);}
     return {
       id:user.id,
       name:String(meta.full_name || meta.name || username || user.email || "School user"),
