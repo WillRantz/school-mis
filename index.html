@@ -6,7 +6,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arbor MIS | Behaviour & Points</title>
+<title>The Essential School MIS | Behaviour & Points</title>
 <style>
 :root{--navy:#14233f;--navy2:#1c3154;--blue:#3767d6;--blue2:#edf3ff;--bg:#f4f6fa;--card:#fff;--text:#1f2937;--muted:#718096;--line:#e5eaf2;--green:#168452;--greenbg:#e8f7ef;--red:#c53b45;--redbg:#fff0f0;--amber:#b7791f;--shadow:0 6px 24px rgba(20,35,63,.06)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text)}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}
@@ -101,7 +101,7 @@
 <div id="loginScreen" class="login-wrap">
   <form id="loginForm" class="login-card">
     <div class="brandmark">✦</div>
-    <h1>Welcome back</h1><p class="muted" style="margin:0 0 23px;font-size:13px">Sign in to Arbor MIS</p>
+    <h1>Welcome back</h1><p class="muted" style="margin:0 0 23px;font-size:13px">Sign in to The Essential School MIS</p>
     <div class="field"><label for="username">Username</label><input id="username" autocomplete="username" required placeholder="e.g. admin.account@OHMS"></div>
     <div class="field"><label for="password">Password</label><div class="password-row"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password"><button class="btn btn-outline" type="button" id="togglePassword">Show</button></div></div>
     <button class="btn btn-primary full" type="submit" style="margin-top:8px">Log in →</button>
@@ -113,7 +113,7 @@
   <form id="passwordRecoveryForm" class="login-card">
     <div class="brandmark">✦</div>
     <h1>Set a new password</h1>
-    <p class="muted" style="margin:0 0 23px;font-size:13px">Choose a new password for your Arbor MIS account.</p>
+    <p class="muted" style="margin:0 0 23px;font-size:13px">Choose a new password for your The Essential School MIS account.</p>
     <div class="field"><label for="newPassword">New password</label><input id="newPassword" type="password" autocomplete="new-password" minlength="10" required placeholder="At least 10 characters"></div>
     <div class="field"><label for="confirmNewPassword">Confirm new password</label><input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="10" required placeholder="Enter the password again"></div>
     <button class="btn btn-primary full" type="submit">Save new password</button>
@@ -123,7 +123,7 @@
 
 <div id="app" class="app hidden">
 <aside id="sidebar" class="sidebar">
-  <div class="side-brand"><div class="side-icon">✦</div><div>Arbor MIS<div style="font-size:10px;font-weight:500;color:#9eafca;margin-top:3px">BEHAVIOUR & POINTS</div></div></div>
+  <div class="side-brand"><div class="side-icon">✦</div><div>The Essential School MIS<div style="font-size:10px;font-weight:500;color:#9eafca;margin-top:3px">BEHAVIOUR & POINTS</div></div></div>
   <div class="nav-label">Workspace</div>
   <button class="nav-btn active" data-page="dashboard"><span class="ico">▦</span>Dashboard</button>
   <button class="nav-btn" data-page="students"><span class="ico">♙</span>Students</button>
@@ -133,7 +133,7 @@
   <button class="nav-btn" data-page="classes"><span class="ico">▦</span>Class Manager</button>
   <button class="nav-btn" data-page="reports"><span class="ico">▥</span>Reports & analytics</button>
   <button class="nav-btn" data-page="settings"><span class="ico">⚙</span>Points settings</button>
-  <div class="side-bottom">Arbor MIS <br>OHMS</div>
+  <div class="side-bottom">The Essential School MIS <br>OHMS</div>
 </aside>
 <main class="main">
 <header class="topbar">
@@ -862,7 +862,7 @@ manageStudentStatus=function(id,status){
  s.status=status;saveData();showToast(`Student status updated: ${status}.`);renderStudents();
 };
 
-// Arbor MIS demo feature pack: leadership analytics, pastoral tools, calendar, cover, audit, search and parent view.
+// The Essential School MIS demo feature pack: leadership analytics, pastoral tools, calendar, cover, audit, search and parent view.
 state.schoolEvents=[]; state.pastoralCases=[]; state.detentions=[]; state.coverAssignments=[]; state.auditLog=[]; state.permissionConfig={};
 const _featureLoadBase=loadData;
 loadData=function(){
