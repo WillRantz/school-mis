@@ -370,7 +370,7 @@ loadData=function(){
 };
 saveData=function(){
   originalSaveData();
-  const raw=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
+  const raw=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");
   Object.assign(raw,{accounts:state.accounts,attendance:state.attendance,lessons:state.lessons,assignments:state.assignments,teachingGroups:state.teachingGroups,timetableCache:state.timetableCache});
   localStorage.setItem(schoolLocalKey("schoolMISPrototype"),JSON.stringify(raw));
 };
@@ -651,9 +651,9 @@ function saveAttendance(){if(!staffRole())return;const classFilter=state.attenda
 
 // School-wide alerts and notice board.
 const _misLoadWithMessages=loadData;
-loadData=function(){_misLoadWithMessages();try{const d=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");state.alerts=Array.isArray(d.alerts)?d.alerts:[];state.notices=Array.isArray(d.notices)?d.notices:[];}catch(e){state.alerts=[];state.notices=[];}};
+loadData=function(){_misLoadWithMessages();try{const d=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");state.alerts=Array.isArray(d.alerts)?d.alerts:[];state.notices=Array.isArray(d.notices)?d.notices:[];}catch(e){state.alerts=[];state.notices=[];}};
 const _misSaveWithMessages=saveData;
-saveData=function(){_misSaveWithMessages();try{const d=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");d.alerts=state.alerts||[];d.notices=state.notices||[];localStorage.setItem("schoolMISPrototype",JSON.stringify(d));}catch(e){console.warn("Could not save messages",e);}};
+saveData=function(){_misSaveWithMessages();try{const d=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");d.alerts=state.alerts||[];d.notices=state.notices||[];localStorage.setItem(schoolLocalKey("schoolMISPrototype"),JSON.stringify(d));}catch(e){console.warn("Could not save messages",e);}};
 const _misSetupRoleNav=setupRoleNav;
 setupRoleNav=function(){_misSetupRoleNav();addNav("Alerts","alerts","⚠");addNav("Notice board","noticeboard","▤");document.querySelectorAll('.nav-btn[data-page="alerts"]').forEach(b=>b.classList.toggle("hidden",!staffRole()&& !state.currentUser));};
 const _misRender=render;
@@ -673,13 +673,13 @@ function deleteSchoolMessage(type,id){const list=type==="alert"?state.alerts:sta
 const _misLoadWithMessaging=loadData;
 loadData=function(){
   _misLoadWithMessaging();
-  try{const d=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");state.privateMessages=Array.isArray(d.privateMessages)?d.privateMessages:[];}
+  try{const d=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");state.privateMessages=Array.isArray(d.privateMessages)?d.privateMessages:[];}
   catch(e){state.privateMessages=[];}
 };
 const _misSaveWithMessaging=saveData;
 saveData=function(){
   _misSaveWithMessaging();
-  try{const d=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");d.privateMessages=state.privateMessages||[];localStorage.setItem("schoolMISPrototype",JSON.stringify(d));}
+  try{const d=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");d.privateMessages=state.privateMessages||[];localStorage.setItem(schoolLocalKey("schoolMISPrototype"),JSON.stringify(d));}
   catch(e){console.warn("Could not save private messages",e);}
 };
 const _misSetupNavWithMessaging=setupRoleNav;
@@ -866,7 +866,7 @@ state.schoolEvents=[]; state.pastoralCases=[]; state.detentions=[]; state.coverA
 const _featureLoadBase=loadData;
 loadData=function(){
   _featureLoadBase();
-  try{const d=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");
+  try{const d=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");
     state.schoolEvents=Array.isArray(d.schoolEvents)?d.schoolEvents:[];
     state.pastoralCases=Array.isArray(d.pastoralCases)?d.pastoralCases:[];
     state.detentions=Array.isArray(d.detentions)?d.detentions:[];
@@ -878,7 +878,7 @@ loadData=function(){
 const _featureSaveBase=saveData;
 saveData=function(){
   _featureSaveBase();
-  try{const d=JSON.parse(localStorage.getItem("schoolMISPrototype")||"{}");Object.assign(d,{schoolEvents:state.schoolEvents||[],pastoralCases:state.pastoralCases||[],detentions:state.detentions||[],coverAssignments:state.coverAssignments||[],auditLog:(state.auditLog||[]).slice(0,500),permissionConfig:state.permissionConfig||{}});localStorage.setItem("schoolMISPrototype",JSON.stringify(d));}catch(e){console.warn("Demo feature save failed",e);}
+  try{const d=JSON.parse(localStorage.getItem(schoolLocalKey("schoolMISPrototype"))||"{}");Object.assign(d,{schoolEvents:state.schoolEvents||[],pastoralCases:state.pastoralCases||[],detentions:state.detentions||[],coverAssignments:state.coverAssignments||[],auditLog:(state.auditLog||[]).slice(0,500),permissionConfig:state.permissionConfig||{}});localStorage.setItem(schoolLocalKey("schoolMISPrototype"),JSON.stringify(d));}catch(e){console.warn("Demo feature save failed",e);}
 };
 const _auditBase=showToast;
 function logAudit(action,detail="") { state.auditLog=state.auditLog||[]; state.auditLog.unshift({id:Date.now()+Math.random(),at:new Date().toLocaleString(),user:state.currentUser?.name||"Demo system",role:state.currentUser?.role||"System",action,detail}); state.auditLog=state.auditLog.slice(0,500); try{saveData();}catch(e){} }
