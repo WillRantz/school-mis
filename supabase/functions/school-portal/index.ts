@@ -23,6 +23,8 @@ Deno.serve(async(req:Request)=>{
   if(applicant.length<2||applicant.length>120||!/^\S+@\S+\.\S+$/.test(email)||school.length<2||school.length>100||!/^[a-z0-9._-]{3,40}$/.test(username)||message.length>1500||!/^#[0-9a-fA-F]{6}$/.test(primary)||!/^#[0-9a-fA-F]{6}$/.test(accent))return reply(400,{error:"Please check your details, username and colour choices."});
   const {data:existing}=await admin.from("schools").select("id").ilike("name",school).maybeSingle();
   if(existing)return reply(409,{error:"A school with that name already exists."});
+  const {data:usedUsername}=await admin.from("login_usernames").select("username").eq("username",username).maybeSingle();
+  if(usedUsername)return reply(409,{error:"That username is already in use. Please choose another."});
   const {data:pending}=await admin.from("school_applications").select("id").eq("status","pending").ilike("school_name",school).maybeSingle();
   if(pending)return reply(409,{error:"An application for that school name is already awaiting review."});
   const {data,error}=await admin.from("school_applications").insert({applicant_name:applicant,contact_email:email,school_name:school,username,theme:{primary,accent,background:"#ffffff"},message}).select("id").single();
