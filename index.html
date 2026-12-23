@@ -1527,11 +1527,12 @@ console.log("Supabase client initialised.");
   async function buildAccount(user, username){
     const {data: memberships, error} = await supabaseClient
       .from("school_members")
-      .select("school_id,role,schools(name,theme)")
+      .select("school_id,role,schools(name,theme,is_locked)")
       .eq("user_id", user.id)
       .limit(2);
     if(error) throw new Error("We couldn't verify your school account. Please check the school membership permissions in Supabase.");
     const membership = memberships?.[0] || null;
+    if(membership?.schools?.is_locked) throw new Error("This demo school is currently unavailable. Please try again later.");
     if(membership) { window.activeSchoolId = membership.school_id; window.activeSchoolName = membership.schools?.name || ""; window.activeSchoolTheme = membership.schools?.theme || {}; }
     SCHOOL_ID = membership?.school_id || window.activeSchoolId || "";
     if(!SCHOOL_ID) throw new Error("This login is not linked to a school.");
@@ -1556,6 +1557,16 @@ console.log("Supabase client initialised.");
     setupRoleNav();
     go(staffRole() ? "dashboard" : "studenthome");
     syncSignedInUserDisplay?.();
+    if(window.__schoolLockWatch) clearInterval(window.__schoolLockWatch);
+    window.__schoolLockWatch=setInterval(async()=>{
+      if(!state.currentUser||!window.activeSchoolId)return;
+      const {data:school,error}=await supabaseClient.from("schools").select("is_locked").eq("id",window.activeSchoolId).maybeSingle();
+      if(!error&&school?.is_locked){
+        clearInterval(window.__schoolLockWatch);window.__schoolLockWatch=null;
+        await supabaseClient.auth.signOut();
+        showSignedOut("This demo school is currently unavailable. Please try again later.");
+      }
+    },10000);
   }
   async function restoreSession(){
     const {data, error} = await supabaseClient.auth.getSession();
