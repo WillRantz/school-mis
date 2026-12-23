@@ -518,7 +518,7 @@ async function createBulkStudentLogins(){
     const compact=(first+last).toLowerCase().replace(/[^a-z0-9]/g,"");
     return {student_id:s.id,name:first+" "+last,username,password:`${s.className}-${compact}-pass`};
    });
-   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{school_id:"1c78dfe0-364a-4422-9614-91646f873035",students:batch}});
+   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{school_id:"${window.activeSchoolId}",students:batch}});
    if(error){
     let message=data?.error||error.message||"Account service request failed.";
     try{const response=error.context;if(response&&typeof response.clone==="function"){const body=await response.clone().json();message=body.error||message;}}catch(_){}
@@ -578,7 +578,7 @@ async function saveUser(){
   if(sessionError)throw sessionError;
   if(!sessionData.session)throw new Error("Your admin session has expired. Sign in again.");
   const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{
-   school_id:"1c78dfe0-364a-4422-9614-91646f873035",
+   school_id:"${window.activeSchoolId}",
    name,username,password,role:role.toLowerCase(),student_id:studentId||null
   }});
   if(error){
@@ -1268,7 +1268,7 @@ saveUser=async function(){
     if(sessionError)throw sessionError;
     if(!sessionData?.session)throw new Error("Your admin session has expired. Sign in again.");
     const {data,error}=await supabaseClient.functions.invoke("admin-create-account",{body:{
-      school_id:"1c78dfe0-364a-4422-9614-91646f873035",
+      school_id:"${window.activeSchoolId}",
       name,username,password,role:role.toLowerCase(),student_id:studentId||null,title
     }});
     if(error){
@@ -1467,7 +1467,7 @@ console.log("Supabase client initialised.");
 // Real Supabase Auth: usernames are resolved server-side by the username-login
 // Edge Function. No browser-stored password or demo account is used to sign in.
 (function installSupabaseAuthentication(){
-  const SCHOOL_ID = "1c78dfe0-364a-4422-9614-91646f873035";
+  let SCHOOL_ID = "";
   const loginScreen = document.getElementById("loginScreen");
   const appScreen = document.getElementById("app");
   const errorBox = document.getElementById("loginError");
@@ -1491,14 +1491,17 @@ console.log("Supabase client initialised.");
   async function buildAccount(user, username){
     const {data: membership, error} = await supabaseClient
       .from("school_members")
-      .select("role")
-      .eq("school_id", SCHOOL_ID)
-      .eq("user_id", user.id)
-      .maybeSingle();
+      .select("school_id,role,schools(name,theme)")
+      .eq("user_id", user.id);
+    const membership = (await supabaseClient.from("school_members").select("school_id,role,schools(name,theme)").eq("user_id", user.id).limit(2)).data?.[0] || null;
+    if(membership) { window.activeSchoolId = membership.school_id; window.activeSchoolName = membership.schools?.name || ""; window.activeSchoolTheme = membership.schools?.theme || {}; }
     if(error) throw new Error("We couldn't verify your school account. Please check the school membership permissions in Supabase.");
+    SCHOOL_ID = membership?.school_id || window.activeSchoolId || "";
+    if(!SCHOOL_ID) throw new Error("This login is not linked to a school.");
     const role = roleLabel(membership?.role || user.app_metadata?.role);
     if(!role) throw new Error("This login does not have an active role in this school. Please contact your school administrator.");
     const meta = user.user_metadata || {};
+    if(window.activeSchoolTheme?.primary){const st=document.createElement("style");st.textContent=`:root{--school-primary:${window.activeSchoolTheme.primary};--school-accent:${window.activeSchoolTheme.accent||"#0f172a"}} .sidebar,.side-nav{border-color:var(--school-primary)} .active,.primary,.btn-primary{background-color:var(--school-primary)!important}`;document.head.appendChild(st);}
     return {
       id:user.id,
       name:String(meta.full_name || meta.name || username || user.email || "School user"),
@@ -1626,7 +1629,7 @@ console.log("Supabase client initialised.");
 <!-- Shared school data sync: staff devices use Supabase as the source of truth. -->
 <script>
 (function installSchoolDataSync(){
-  const SCHOOL_ID = "1c78dfe0-364a-4422-9614-91646f873035";
+  const SCHOOL_ID = window.activeSchoolId || "";
   const LOCAL_DATA_KEY = "schoolMISPrototype";
   const LOCAL_REASONS_KEY = "schoolMISPointReasons";
   const BACKUP_DATA_KEY = "schoolMISPrototype_backup_before_cloud_sync";
