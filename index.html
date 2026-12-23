@@ -1859,7 +1859,12 @@ console.log("Supabase client initialised.");
       const cloudData = row && row.data && typeof row.data === "object" ? row.data : {};
       const cloudHasData = Object.keys(cloudData).some(key => key !== "__syncClientId");
       if(cloudHasData){
-        if(localStorage.getItem("schoolMISCloudMergeDone_"+SCHOOL_ID) !== "yes"){
+        const mergeKey = "schoolMISCloudMergeDone_"+SCHOOL_ID;
+        if(window.activeSchoolName !== "OHMS"){
+          // New schools must start from their own blank database row, never from another school's browser cache.
+          localStorage.setItem(mergeKey,"yes");
+          applyCloudData(cloudData);
+        }else if(localStorage.getItem(mergeKey) !== "yes" && localStorage.getItem("schoolMISCloudMergeDone") !== "yes"){
           const localData = cloudPayload();
           delete localData.__syncClientId;
           const mergedData = mergeLocalIntoCloud(cloudData, localData);
@@ -1872,9 +1877,10 @@ console.log("Supabase client initialised.");
             );
             if(mergeError) throw mergeError;
           }
-          localStorage.setItem("schoolMISCloudMergeDone_"+SCHOOL_ID,"yes");
+          localStorage.setItem(mergeKey,"yes");
           applyCloudData(mergedData);
         }else{
+          localStorage.setItem(mergeKey,"yes");
           applyCloudData(cloudData);
         }
         lastCloudUpdatedAt = row.updated_at || null;
