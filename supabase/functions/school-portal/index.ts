@@ -35,7 +35,7 @@ Deno.serve(async(req:Request)=>{
  }
  if(action==="demo-request"){
   const name=String(body.applicant_name||"").trim(),email=String(body.contact_email||"").trim().toLowerCase(),school=String(body.school_name||"").trim(),username=String(body.requested_username||"").trim(),message=String(body.message||"").trim();
-  if(name.length<2||name.length>120||!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)||school.length<2||school.length>120||!/^[a-zA-Z0-9._-]{3,40}$/.test(username)||message.length>1000)return reply(400,{error:"Please check your name, email, school and requested username."});
+  if(name.length<2||name.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||school.length<2||school.length>120||!/^[a-zA-Z0-9._-]{3,40}$/.test(username)||message.length>1000)return reply(400,{error:"Please check your name, email, school and requested username."});
   const {data:pending}=await admin.from("demo_access_requests").select("id").eq("status","pending").eq("contact_email",email).maybeSingle();
   if(pending)return reply(409,{error:"You already have a demo request awaiting review. Use its reference number to check the status."});
   const {data,error}=await admin.from("demo_access_requests").insert({applicant_name:name,contact_email:email,school_name:school,requested_username:username,message}).select("id").single();
@@ -44,7 +44,7 @@ Deno.serve(async(req:Request)=>{
  }
  if(action==="demo-status"){
   const id=String(body.request_id||"").trim(),email=String(body.contact_email||"").trim().toLowerCase();
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email))return reply(400,{error:"Enter a valid request reference and contact email."});
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply(400,{error:"Enter a valid request reference and contact email."});
   const {data,error}=await admin.from("demo_access_requests").select("status").eq("id",id).eq("contact_email",email).maybeSingle();
   if(error||!data)return reply(404,{error:"No request matched that reference and email address."});
   if(data.status==="approved")return reply(200,{status:"approved",demo_username:"demo.account@demoschool",demo_password:"DemoAccountLock"});
