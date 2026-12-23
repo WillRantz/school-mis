@@ -96,7 +96,7 @@
 .class-roster-list{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:5px}
 .class-roster-row{display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid #edf1f7;cursor:pointer}.class-roster-row:last-child{border-bottom:0}.class-roster-row input{width:16px;height:16px}.class-roster-row span{display:flex;flex-direction:column;gap:2px}.class-roster-row small{font-size:10px;color:var(--muted)}
 @media(max-width:600px){.class-manager-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.class-manager-card{min-height:175px}.class-card-art{width:80px;height:80px;font-size:42px}}
-</style></head>
+.weekly-timetable{width:100%;border-collapse:separate;border-spacing:5px;min-width:650px}.weekly-timetable th{background:#edf3fb;padding:11px 8px;border-radius:8px;font-size:12px}.weekly-timetable td{background:#f7f9fc;border:1px solid #e7edf5;border-radius:9px;padding:10px 8px;text-align:center;min-width:95px}.weekly-timetable td strong,.weekly-timetable td small{display:block}.weekly-timetable td small{font-size:10px;color:var(--muted);margin-top:5px}</style></head>
 <body>
 <div id="loginScreen" class="login-wrap">
   <form id="loginForm" class="login-card">
@@ -418,6 +418,26 @@ function ensureTeachingGroups(){
   state.teachingGroups=groups;saveData();
  }
 }
+const WEEK_DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday"];
+function weeklySubjectSlots(year){
+ const required=year==="Year 5"||year==="Year 6"?{Maths:2,English:2,Science:2}:year==="Year 7"?{Maths:4,English:5,Science:4}:{Maths:5,English:4,Science:4};
+ const extras=["Geography","History","Computing","PE","Art"],extraCount=25-Object.values(required).reduce((a,b)=>a+b,0);
+ extras.forEach((x,i)=>required[x]=Math.floor(extraCount/extras.length)+(i<extraCount%extras.length?1:0));
+ const remaining=[];Object.entries(required).forEach(([subject,count])=>{for(let i=0;i<count;i++)remaining.push(subject);});
+ const result=Array(25).fill(null);
+ for(let p=0;p<25;p++){let best=0,bestScore=-1e9;for(let i=0;i<remaining.length;i++){const subject=remaining[i],start=Math.floor(p/5)*5,same=result.slice(start,p).filter(x=>x===subject).length;const score=-same*10-(p>4&&result[p-5]===subject?4:0)-Math.abs(i/remaining.length-p/25);if(score>bestScore){bestScore=score;best=i;}}result[p]=remaining.splice(best,1)[0];}
+ return Array.from({length:5},(_,period)=>Array.from({length:5},(_,day)=>result[day*5+period]));
+}
+function timetableGridHTML(title,year,type,name,studentId){
+ ensureTeachingGroups();const grid=weeklySubjectSlots(year);
+ const rows=grid.map((period,row)=>"<tr><th>Lesson "+(row+1)+"</th>"+period.map(subject=>{
+ const groups=state.teachingGroups.filter(g=>g.type==="teaching"&&g.year===year&&g.subject===subject&&(type==="student"?(g.studentIds||[]).includes(studentId):String(g.teacher||"").toLowerCase()===name.toLowerCase()));
+ const label=type==="student"?(groups[0]?.name||subject):groups.map(g=>g.name).join(", ")||"—";
+ return "<td><strong>"+esc(subject)+"</strong><small>"+esc(label)+"</small></td>";}).join("")+"</tr>").join("");
+ return "<div class=\"table-wrap\"><table class=\"weekly-timetable\"><thead><tr><th>Lesson</th>"+WEEK_DAYS.map(d=>"<th>"+d+"</th>").join("")+"</tr></thead><tbody>"+rows+"</tbody></table></div>";
+}
+function showStudentTimetable(id){const s=student(id);openModal("Weekly timetable — "+s.first+" "+s.last,timetableGridHTML(s.first+" "+s.last,s.year,"student","",s.id),"<button class=\"btn btn-outline\" onclick=\"closeModal()\">Close</button>");}
+function showTeacherTimetable(name){const year=window.teacherTimetableYear||"Year 8";const html="<div class=\"field\"><label>Year group</label><select id=\"teacherTimetableYear\">"+[5,6,7,8].map(y=>"<option value=\"Year "+y+"\" "+(year==="Year "+y?"selected":"")+">Year "+y+"</option>").join("")+"</select></div>"+timetableGridHTML(name,year,"teacher",name,null);openModal("Teacher timetable — "+name,html,"<button class=\"btn btn-outline\" onclick=\"closeModal()\">Close</button>");const el=$("teacherTimetableYear");if(el)el.onchange=e=>{window.teacherTimetableYear=e.target.value;showTeacherTimetable(name);};}
 function getStudentWeek(s){
  ensureTeachingGroups();
  const dayNames=["Monday","Tuesday","Wednesday","Thursday","Friday"],times=["09:00","10:00","11:20","12:20","14:00"];
