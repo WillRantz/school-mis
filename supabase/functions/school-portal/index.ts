@@ -33,11 +33,42 @@ Deno.serve(async(req:Request)=>{
   if(error){console.error(error);return reply(500,{error:"Your application could not be submitted. Please try again."})}
   return reply(201,{ok:true,application_id:data.id,message:"Application submitted. The MIS team will review it."});
  }
+ if(action==="demo-request"){
+  const name=String(body.applicant_name||"").trim(),email=String(body.contact_email||"").trim().toLowerCase(),school=String(body.school_name||"").trim(),username=String(body.requested_username||"").trim(),message=String(body.message||"").trim();
+  if(name.length<2||name.length>120||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||school.length<2||school.length>120||!/^[a-zA-Z0-9._-]{3,40}$/.test(username)||message.length>1000)return reply(400,{error:"Please check your name, email, school and requested username."});
+  const {data:pending}=await admin.from("demo_access_requests").select("id").eq("status","pending").eq("contact_email",email).maybeSingle();
+  if(pending)return reply(409,{error:"You already have a demo request awaiting review. Use its reference number to check the status."});
+  const {data,error}=await admin.from("demo_access_requests").insert({applicant_name:name,contact_email:email,school_name:school,requested_username:username,message}).select("id").single();
+  if(error){console.error(error);return reply(500,{error:"Your demo request could not be submitted. Please try again."});}
+  return reply(201,{ok:true,request_id:data.id,message:"Demo request submitted for review."});
+ }
+ if(action==="demo-status"){
+  const id=String(body.request_id||"").trim(),email=String(body.contact_email||"").trim().toLowerCase();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return reply(400,{error:"Enter a valid request reference and contact email."});
+  const {data,error}=await admin.from("demo_access_requests").select("status").eq("id",id).eq("contact_email",email).maybeSingle();
+  if(error||!data)return reply(404,{error:"No request matched that reference and email address."});
+  if(data.status==="approved")return reply(200,{status:"approved",demo_username:"demo.account@demoschool",demo_password:"DemoAccountLock"});
+  return reply(200,{status:data.status});
+ }
  const token=req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
  if(!token)return reply(401,{error:"Sign in with the platform administrator account first."});
  const auth=createClient(url,pub,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:userData,error:userError}=await auth.auth.getUser(token);
  if(userError||userData.user?.id!==OWNER_ID)return reply(403,{error:"Only the platform administrator can review school applications."});
+ if(action==="demo-list"){
+  const {data,error}=await admin.from("demo_access_requests").select("id,applicant_name,contact_email,school_name,requested_username,message,status,created_at").order("created_at",{ascending:false});
+  if(error)return reply(500,{error:"Demo requests could not be loaded."});
+  return reply(200,{requests:data||[]});
+ }
+ if(action==="demo-approve"||action==="demo-reject"){
+  const requestId=String(body.request_id||"");
+  if(!requestId)return reply(400,{error:"Demo request reference is missing."});
+  const nextStatus=action==="demo-approve"?"approved":"rejected";
+  const {data,error}=await admin.from("demo_access_requests").update({status:nextStatus,reviewed_at:new Date().toISOString(),reviewed_by:userData.user.id}).eq("id",requestId).eq("status","pending").select("id").maybeSingle();
+  if(error)return reply(500,{error:"The demo request could not be updated."});
+  if(!data)return reply(404,{error:"That pending demo request could not be found."});
+  return reply(200,{ok:true,status:nextStatus,message:nextStatus==="approved"?"Demo request accepted.":"Demo request rejected."});
+ }
  if(action==="list"){
   const {data,error}=await admin.from("school_applications").select("id,applicant_name,contact_email,school_name,username,theme,message,status,created_at").order("created_at",{ascending:false});
   if(error)return reply(500,{error:"Applications could not be loaded."});
