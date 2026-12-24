@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://willrantz.github.io/school-mis/sitemap.xml
